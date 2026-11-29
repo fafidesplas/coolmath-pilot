@@ -151,7 +151,7 @@ function hrUiButtons()
     else if (hrScreen == 'match')
     {
         const acts = [['Menu', () => hrGo('title')], ['Levels', hrToLevels],
-            ['Rematch', () => hrStartLevel(hrWorld, hrNextVersusLevel(), true)]];
+            ['Rematch', () => { hrMatch = null; const n = hrNextVersusLevel(); hrStartLevel(n.world, n.index, true); }]];
         acts.forEach(([label, act], i) => add({id: label, x: W / 2 + (i - 1) * 230 * u, y: H * .78, w: 210 * u, h: 76 * u,
             label, act: hrThenAdBreak(act), big: i == 2, focus: i == 2}));
     }
@@ -160,13 +160,18 @@ function hrUiButtons()
 
 function hrPlay(versus)
 {
-    // Play 1P / 2P go back to the last level played (solo or versus); a new player starts at
-    // the first level not finished yet, in world and level order
-    // (Play 2P goes to the last Versus level played, or that world's first; Play 1P to the last solo one)
+    // Play 2P starts a match on a random Versus level of any world (rounds then mix worlds, hrNextVersusLevel).
+    // Play 1P goes back to the last solo level played; a new player starts at the first level not finished yet,
+    // in world and level order
+    if (versus)
+    {
+        hrMatch = null;
+        const n = hrNextVersusLevel();
+        return hrStartLevel(n.world, n.index, true);
+    }
     const last = hrFindLevel(hrSave.last);
     if (last && last.versus == versus && isUnlocked(last.world, last.index, versus))
         return hrStartLevel(last.world, last.index, versus);
-    if (last && versus && hrHasVersusLevels(last.world)) return hrStartLevel(last.world, 0, true);
     for (let w = 0; w < HR_WORLDS.length; w++)
         for (let i = 0; i < hrLevelsOf(w, versus).length; i++)
             if (isUnlocked(w, i, versus) && !hrSaveLevel(hrLevelsOf(w, versus)[i].id).bestMs) return hrStartLevel(w, i, versus);
@@ -338,7 +343,10 @@ function hrUiContinue()
 {
     if (hrScreen != 'round' || hrScreenT < .6) return;
     if (hrScreenT > 1.5 || hrAnyPressed() || hrTaps.some(t => !t.used))
-        hrStartLevel(hrWorld, hrNextVersusLevel(), true, true);
+    {
+        const n = hrNextVersusLevel();
+        hrStartLevel(n.world, n.index, true, true);
+    }
 }
 
 ///////////////////////////////////////////////////////////////////////////////

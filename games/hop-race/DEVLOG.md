@@ -1,5 +1,9 @@
 # Hop Race — devlog
 
+## 2026-11-29 — Versus rounds mix worlds
+- Play 2P went back to the last Versus world, and every round stayed in that world. Climb, Rocket and Grapple have one Versus level each, so a match there played the same level every round. Now `hrNextVersusLevel` (`src/main.js`) picks a random world, never the one just played, then a random level in it. Worlds and levels not played yet this match come first. Play 2P and Rematch start on a random level. `hrMatch.played` now holds level ids instead of indexes.
+- Checked in Node: the first four rounds of a match visit all four worlds, and no world came twice in a row in 2,000 simulated matches. In the game, Play 2P starts a match with no errors. A full match was not played through.
+
 ## 2026-11-27 — GDD on the OhMyGame canvas, editor code fallback
 - The GDD is now the OhMyGame canvas main design document. The file lives at `canvas/documents/gdd.md` (OhMyGame refuses symlinks inside `canvas/`), and `GDD.md` is a symlink to it, so an edit in either place changes both. Edit through `GDD.md` or the canvas, but not with tools that replace the file (`sed -i`), which turn the link into a plain copy.
 - Level editor: when Save can't write the files (for example inside a cross-origin iframe), a modal shows the edited levels as code with Copy buttons for the whole patched file and for each level. The Code button opens it at any time, and Mark as saved clears the unsaved marks after you paste by hand.

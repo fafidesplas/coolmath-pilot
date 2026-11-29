@@ -45,7 +45,8 @@ function hrStartLevel(world, index, versus = hrVersus, keepMatch = false)
             hrMatch = {wins: [0, 0], rounds: 0, played: []};
             hrGaDesign(`mode:${HR_WORLDS[world].id}:versus`);
         }
-        if (!hrMatch.played.includes(index)) hrMatch.played.push(index);
+        const id = hrLevelsOf(world, true)[index].id;
+        if (!hrMatch.played.includes(id)) hrMatch.played.push(id);
         hrMatch.frames = 0;
         hrMatch.winner = -1;
         hrMatch.tie = false;
@@ -63,18 +64,26 @@ function hrStartLevel(world, index, versus = hrVersus, keepMatch = false)
     hrGo('playing');
 }
 
-// versus: the next round's level, random within the world; no repeats until every unlocked level was played
+// versus: the next round's level, from a random world, then a random level in it (owner, 2026-11-29: rounds mix worlds).
+// A round never stays in the world just played while another world has Versus levels, and worlds and levels not played
+// yet this match come first. Returns {world, index}; with no match running (Play 2P, Rematch), any world.
 function hrNextVersusLevel()
 {
-    if (hrEditDef || hrMatch.tie) return hrLevelIndex;   // the editor's level stays put, and a tie is played again
-    const all = hrLevelsOf(hrWorld).map((l, i) => i).filter(i => isUnlocked(hrWorld, i));
-    let left = all.filter(i => !hrMatch.played.includes(i));
-    if (!left.length)
+    if (hrEditDef || hrMatch?.tie) return {world: hrWorld, index: hrLevelIndex};   // the editor's level stays put, and a tie is played again
+    const played = hrMatch ? hrMatch.played : [], here = hrMatch ? hrWorld : -1;
+    const fresh = w => hrLevelsOf(w, true).map((l, i) => i).filter(i => !played.includes(hrLevelsOf(w, true)[i].id));
+    const worlds = HR_WORLDS.map((w, i) => i).filter(w => hrLevelsOf(w, true).length);
+    if (!worlds.length) return {world: 0, index: 0};
+    const away = worlds.filter(w => w != here), from = away.length ? away : worlds;
+    const freshWorlds = from.filter(w => fresh(w).length);
+    const world = (freshWorlds.length ? freshWorlds : from)[randInt((freshWorlds.length ? freshWorlds : from).length)];
+    let levels = fresh(world);
+    if (!levels.length)   // every level of the world was played: start it over, without the level just played
     {
-        hrMatch.played = [];
-        left = all.length > 1 ? all.filter(i => i != hrLevelIndex) : all;
+        levels = hrLevelsOf(world, true).map((l, i) => i);
+        if (levels.length > 1 && world == here) levels = levels.filter(i => i != hrLevelIndex);
     }
-    return left[randInt(left.length)];
+    return {world, index: levels[randInt(levels.length)]};
 }
 
 // solo: an attempt that sent Start and did not finish counts as a Fail when it is left
