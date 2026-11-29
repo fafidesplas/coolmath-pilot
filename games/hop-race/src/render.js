@@ -88,7 +88,7 @@ let hrPoolSplashes = [];
 function hrPoolSplash(x, pit, speed)
 {
     const k = pit.k, n = 7 + Math.round(min(speed, 20) / 4);
-    hrPoolSplashes.push({x, t: time, k});
+    hrPoolSplashes.push({x, t: time, k, l: pit.l, surface: pit.surface});   // l and surface: which pool (hrPits makes new objects each call)
     for (let i = n; i--;)
     {
         const side = i % 2 ? 1 : -1;
@@ -124,7 +124,8 @@ function hrDrawPool(pit)
         for (const sp of hrPoolSplashes)   // a splash: two crests running out from where a player went in
         {
             const a = t - sp.t;
-            if (a < 0 || a > .7 || x < l - 1 || x > r + 1) continue;
+            // only this pool's splashes: a stacked level's two lanes have pools at the same x
+            if (a < 0 || a > .7 || sp.l != l || sp.surface != base) continue;
             const fade = 1 - a / .7, w = .35 * sp.k;
             for (const side of [-1, 1])
             {
