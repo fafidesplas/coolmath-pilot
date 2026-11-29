@@ -7,6 +7,7 @@
     on load. Save writes levels/<world>.js in place (Chrome's file access: pick the game or levels folder
     once): only the edited levels' entries change, their comments are kept, and Climb's seeded teeth stay
     one hrClimbTeeth(...) line unless a tooth was edited.
+    When Save can't write, a modal shows the edited levels as code to copy and paste by hand (Code opens it too).
 
     Mouse: click to select, drag to move, drag an edge of the selected solid to resize, drag on empty
     space to draw a new solid. Alt: no snapping (0.25 u grid). Keys are listed in the panel.
@@ -315,6 +316,7 @@ window.hrEditor = (() =>
     {
         const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
         const cmd = e.metaKey || e.ctrlKey;
+        if (modal) { if (e.code == 'Escape') { e.preventDefault(); closeCode(); } return; }
         if (cmd && e.code == 'KeyS' && (ED.active || ED.testing)) { e.preventDefault(); return save(); }
         if (typing) return;
         if (e.code == 'KeyE' && !cmd && !e.repeat) { e.preventDefault(); return toggle(e.shiftKey); }
@@ -615,41 +617,123 @@ window.hrEditor = (() =>
         catch { dirHandle = null; throw new Error('Pick the hop-race folder or its levels folder'); }
     }
 
+    // a level file with the given edited levels written in: replaced in place, or a new one appended
+    function patchFile(text, w, defs)
+    {
+        const id = HR_WORLDS[w].id;
+        for (const d of defs)
+        {
+            const span = fileId.has(d) && findLevel(text, fileId.get(d));
+            if (span) text = text.slice(0, span.start) + levelSource(d, span.body) + text.slice(span.end);
+            else
+            {
+                // a new level goes at the end of HR_LEVELS.<world> (HR_VERSUS.<world> for a Versus level)
+                const head = text.indexOf(`${isVs(d) ? 'HR_VERSUS' : 'HR_LEVELS'}.${id} = [`);
+                const close = matchClose(text, text.indexOf('[', head), '[', ']');
+                const at = text.lastIndexOf('\n', close) + 1;
+                text = text.slice(0, at) + levelSource(d) + text.slice(at);
+            }
+        }
+        return text;
+    }
+    function markSaved(defs) { for (const d of defs) { fileId.set(d, d.id); markLoaded(d); dirty.delete(d); delete d._new; } }
+
     async function save()
     {
         if (!dirty.size) { status = 'Already saved: no changes since the last save'; return refreshPanel(); }
         const ids = [...dirty].map(d => d.id).join(', ');
+        let failed = false;
         try
         {
             const dir = await levelsDir();
             for (const w of worlds())
             {
-                const id = HR_WORLDS[w].id, defs = levelsOf(w).filter(d => dirty.has(d));
+                const defs = levelsOf(w).filter(d => dirty.has(d));
                 if (!defs.length) continue;
-                const fh = await dir.getFileHandle(id + '.js');
-                let text = await (await fh.getFile()).text();
-                for (const d of defs)
-                {
-                    const span = fileId.has(d) && findLevel(text, fileId.get(d));
-                    if (span) text = text.slice(0, span.start) + levelSource(d, span.body) + text.slice(span.end);
-                    else
-                    {
-                        // a new level goes at the end of HR_LEVELS.<world> (HR_VERSUS.<world> for a Versus level)
-                        const head = text.indexOf(`${isVs(d) ? 'HR_VERSUS' : 'HR_LEVELS'}.${id} = [`);
-                        const close = matchClose(text, text.indexOf('[', head), '[', ']');
-                        const at = text.lastIndexOf('\n', close) + 1;
-                        text = text.slice(0, at) + levelSource(d) + text.slice(at);
-                    }
-                }
+                const fh = await dir.getFileHandle(HR_WORLDS[w].id + '.js');
+                const text = patchFile(await (await fh.getFile()).text(), w, defs);
                 const out = await fh.createWritable();
                 await out.write(text);
                 await out.close();
-                for (const d of defs) { fileId.set(d, d.id); markLoaded(d); dirty.delete(d); delete d._new; }
+                markSaved(defs);
             }
             status = `Saved ${ids} at ${new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}`;
         }
-        catch (e) { status = e.name == 'AbortError' ? 'Save cancelled' : 'Save failed: ' + e.message; }
+        catch (e) { failed = e.name != 'AbortError'; status = failed ? 'Save failed: ' + e.message : 'Save cancelled'; }
         refreshPanel();
+        if (failed) showCode(true);
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
+    // the code modal: the unsaved levels as code to paste by hand (the fallback when Save can't write,
+    // e.g. inside a cross-origin iframe). The whole patched file needs levels/<world>.js over HTTP.
+
+    let modal = null;
+    function closeCode() { modal?.remove(); modal = null; }
+    async function copyText(text, area, btn)
+    {
+        try { await navigator.clipboard.writeText(text); }
+        catch
+        {
+            // the Clipboard API is blocked in some iframes: copy the selected textarea instead
+            area.focus(); area.select();
+            if (!document.execCommand('copy')) { btn.textContent = 'Press ⌘C'; return; }
+        }
+        const was = btn.dataset.label;
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.textContent = was; }, 1500);
+    }
+    function codeBox(title, note, text, primary)
+    {
+        const area = el('textarea', {readOnly: true, value: text, spellcheck: false});
+        area.rows = Math.min(16, text.split('\n').length);
+        const copy = button(title, () => copyText(text, area, copy), primary ? 'go' : '');
+        copy.dataset.label = title;
+        return el('div', {className: 'block'}, [el('div', {className: 'row'}, [copy, el('span', {className: 'keys', textContent: note})]), area]);
+    }
+    async function showCode(afterFail)
+    {
+        closeCode();
+        if (!dirty.size) { status = 'No unsaved changes to show'; return refreshPanel(); }
+        const body = el('div', {className: 'body'});
+        const all = [];
+        modal = el('div', {className: 'hred hrmodal'}, [el('div', {className: 'card'}, [
+            el('h2', {}, [el('span', {textContent: 'Unsaved levels as code'}), button('Close (Esc)', closeCode)]),
+            el('div', {className: 'keys', textContent: (afterFail ? 'Save could not write the files. ' : '') + 'Copy the whole file and paste it over the old one, or copy one level and paste it over its entry.'}),
+            body,
+            el('div', {className: 'row'}, [button('Mark as saved', () => { markSaved(all); status = 'Marked as saved (pasted by hand)'; closeCode(); refreshPanel(); })])])]);
+        for (const ev of ['mousedown', 'wheel', 'pointerdown', 'touchstart']) modal.addEventListener(ev, e => e.stopPropagation());
+        modal.addEventListener('mousedown', e => { if (e.target == modal) closeCode(); });
+        document.body.appendChild(modal);
+        const mine = modal;
+        for (const w of worlds())
+        {
+            const defs = levelsOf(w).filter(d => dirty.has(d));
+            if (!defs.length) continue;
+            all.push(...defs);
+            const file = `levels/${HR_WORLDS[w].id}.js`;
+            let text = null;
+            try
+            {
+                const r = await fetch(new URL('../' + file, HERE), {cache: 'no-store'});
+                if (r.ok) text = await r.text();
+            }
+            catch {}   // file:// can't fetch: the levels alone still work
+            if (modal != mine) return;
+            body.append(el('h3', {textContent: file}));
+            if (text !== null)
+            {
+                let patched = null;
+                try { patched = patchFile(text, w, defs); } catch {}
+                if (patched !== null) body.append(codeBox(`Copy whole ${file}`, `Paste over all of ${file}`, patched, true));
+            }
+            for (const d of defs)
+            {
+                const span = text !== null && fileId.has(d) && findLevel(text, fileId.get(d));
+                const where = fileId.has(d) ? `Replace the entry with id '${fileId.get(d)}'` : `New: add at the end of ${isVs(d) ? 'HR_VERSUS' : 'HR_LEVELS'}.${HR_WORLDS[w].id}`;
+                body.append(codeBox(`Copy ${d.id}`, where, levelSource(d, span ? span.body : undefined), false));
+            }
+        }
     }
 
     ///////////////////////////////////////////////////////////////////////////
@@ -782,7 +866,15 @@ window.hrEditor = (() =>
         .hred .keys b{color:#EDEAF2;font-weight:600}
         .hred input[type=checkbox]{width:auto;margin:0}
         .hred .grid4{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
-        .hred .grid4 label span{width:auto;min-width:40px}`;
+        .hred .grid4 label span{width:auto;min-width:40px}
+        .hrmodal{position:fixed;inset:0;z-index:20;background:rgba(10,8,14,.7);display:flex;align-items:center;justify-content:center;padding:16px;
+            box-sizing:border-box;color:#EDEAF2;font:13px/1.4 system-ui,sans-serif}
+        .hrmodal .card{background:#1D1A22;border:1px solid #4A4552;padding:14px;width:min(760px,100%);max-height:100%;display:flex;flex-direction:column;box-sizing:border-box}
+        .hrmodal .body{overflow-y:auto;flex:1;min-height:0}
+        .hrmodal .block{margin-bottom:10px}
+        .hrmodal .row{align-items:center}
+        .hrmodal textarea{width:100%;box-sizing:border-box;background:#2C2833;color:#EDEAF2;border:1px solid #4A4552;padding:6px;
+            font:12px/1.35 ui-monospace,Menlo,monospace;white-space:pre;resize:vertical}`;
     document.head.appendChild(css);
     panel.className = 'hred';
 
@@ -843,7 +935,7 @@ window.hrEditor = (() =>
             button('Undo', doUndo), button('Redo', doRedo)]));
         panel.append(el('div', {className: 'row'}, [
             button(`Save (⌘S)${unsaved.length ? ' •' : ''}`, save, unsaved.length ? 'go' : ''),
-            button('New level', () => newLevel(false)), button('Duplicate', () => newLevel(true))]));
+            button('New level', () => newLevel(false)), button('Duplicate', () => newLevel(true)), button('Code', () => showCode(false))]));
         panel.append(el('div', {className: 'status', textContent: status || (unsaved.length ? 'Unsaved: ' + unsaved.join(', ') : 'No unsaved changes')}));
 
         // the selection

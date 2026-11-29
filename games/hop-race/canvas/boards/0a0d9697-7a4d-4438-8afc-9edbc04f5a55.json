@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "nodes": [
+    {
+      "id": "gdd-doc",
+      "type": "document",
+      "data": {
+        "documentId": "gdd"
+      },
+      "title": "Game design document",
+      "description": "Main design document: worlds and button meanings, levels, Versus, shell, store, art, audio, analytics, tech plan and scope. Mirrors GDD.md."
+    }
+  ],
+  "edges": [],
+  "id": "0a0d9697-7a4d-4438-8afc-9edbc04f5a55"
+}

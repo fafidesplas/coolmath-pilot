@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "boards": [
+    {
+      "id": "0a0d9697-7a4d-4438-8afc-9edbc04f5a55",
+      "name": "Untitled"
+    }
+  ],
+  "documents": [
+    {
+      "id": "gdd",
+      "title": "Hop Race \u2014 Game design document"
+    }
+  ],
+  "mainDocumentId": "gdd"
+}

@@ -1,9 +1,14 @@
 # Hop Race — devlog
 
+## 2026-11-27 — GDD on the OhMyGame canvas, editor code fallback
+- The GDD is now the OhMyGame canvas main design document. The file lives at `canvas/documents/gdd.md` (OhMyGame refuses symlinks inside `canvas/`), and `GDD.md` is a symlink to it, so an edit in either place changes both. Edit through `GDD.md` or the canvas, but not with tools that replace the file (`sed -i`), which turn the link into a plain copy.
+- Level editor: when Save can't write the files (for example inside a cross-origin iframe), a modal shows the edited levels as code with Copy buttons for the whole patched file and for each level. The Code button opens it at any time, and Mark as saved clears the unsaved marks after you paste by hand.
+
 ## 2026-11-23 — Level select pages
 - The level select shows 10 levels a page. With more than 10, arrows left and right of the grid turn the page (mouse, touch, or keyboard focus then Enter); they dim on the first and last page. It opens on the page with the world's next level (`hrLevelPage` in `src/ui.js`).
 - Next on the level complete screen now goes on past level 10 when the world has more levels.
-- Next: Coolmath's level numbers (`hrCmgLevel`) still assume 10 levels a world, so Hop's level 11 posts the same number as Rocket's level 1.
+- Next: regenerate the built-in ghosts (`await import('./tools/ghost-gen.js'); await hrMakeGhosts()` over HTTP, paste over `levels/ghosts.js`). Medal target times come from them: Hop 5, 7, 8 and 9 changed since the last run, and Hop 11 and 12 have no ghost, so no medals yet.
+- Then: Coolmath's level numbers (`hrCmgLevel`) still assume 10 levels a world, so Hop's level 11 posts the same number as Rocket's level 1.
 
 ## 2026-11-23 — World "done" count follows the level count
 - The world cards on the title screen showed "done" out of a fixed 10 (`HR_LEVELS_PER_WORLD`), so Hop read 11/10. Every world now counts out of its live levels (drafts left out), as Lab worlds already did.
