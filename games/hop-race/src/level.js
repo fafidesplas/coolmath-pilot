@@ -129,6 +129,7 @@ function hrMoversStep()
 {
     const L = hrLevel;
     L.clock += timeDelta;
+    for (const p of hrPlayers) p.rideV = null;   // set again below for whoever a moving solid carries this step
     for (const s of L.solids)
     {
         if (!s.move) continue;
@@ -153,7 +154,12 @@ function hrMoveSolid(s, dx, dy)
         // a grapple hook or a Climb suction cup stuck in it goes along (and the body hanging from the cup)
         if (p.hook && !p.hook.fly && p.hook.s == s) { p.hook.x += dx; p.hook.y += dy; }
         if (p.pin?.s == s) { p.pin.x += dx; p.pin.y += dy; p.pin.sx += dx; p.pin.sy += dy; if (!riders.includes(p)) riders.push(p); }
-        if (riders.includes(p)) { p.x += dx; p.y += dy; continue; }
+        if (riders.includes(p))
+        {
+            p.x += dx; p.y += dy;
+            p.rideV = {x: dx / timeDelta, y: dy / timeDelta};   // the solid's velocity: Hop adds it to a jump off it (a boost)
+            continue;
+        }
         if (p.finished || !hrOverlapSolid(p.x, p.y, s)) continue;
         // anyone else it runs into is shoved out the shortest way
         const out = [[s.top - (p.y - half), 0, 1], [p.y + half - s.bottom, 0, -1], [p.x + half - s.l, -1, 0], [s.r - (p.x - half), 1, 0]]

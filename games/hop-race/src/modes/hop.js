@@ -27,6 +27,7 @@ const HR_HOP = {
     iceCrouch: .2,      // ...and the runner squashes this much flatter, low to the ground
     flipTime:  .4,      // a hold that lasts the whole holdTime ends in a forward somersault this long (s)
     landSquash: .2,     // landing squeeze: this much flatter, plus more for a harder landing (up to .4)
+    rideBoost: 1,       // leaving a moving solid (a jump, or running off it) adds this much of its velocity to yours, sideways and up or down
 };
 
 const HR_MODES = {};
@@ -42,6 +43,7 @@ HR_MODES.hop = {
         p.speed = HR_HOP.runSpeed;
         p.onIce = p.onSticky = false;
         p.flipT = -1;   // somersault time, -1 when not flipping
+        p.carryX = 0;   // sideways speed kept from a moving solid you left, until you land or bump a wall
     },
 
     countdown: true,   // 3-2-1-GO before every solo level too, then a press starts the run
@@ -61,6 +63,8 @@ HR_MODES.hop = {
             return;   // the starting press doesn't also jump
         }
 
+        const ride = p.rideV, onSolid = p.grounded || p.cling;   // ride: the moving solid that carried you this step (level.js)
+        p.rideV = null;
         p.coyote = p.grounded ? H.coyote : max(0, p.coyote - dt);
         if (press && (p.coyote > 0 || p.cling))
         {
@@ -96,7 +100,7 @@ HR_MODES.hop = {
         }
         else
         {
-            p.vx = p.dir * p.speed;
+            p.vx = p.dir * p.speed + (p.grounded ? 0 : p.carryX);
             p.vy -= (p.rising ? H.holdGravity : H.gravity) * dt;
         }
 
@@ -108,6 +112,7 @@ HR_MODES.hop = {
                 p.x = side > 0 ? s.l - HR_PSIZE / 2 - .001 : s.r + HR_PSIZE / 2 + .001;
                 p.dir = -side;          // turn around (or, clinging, face away from the wall)
                 p.speed = H.runSpeed;   // a bump costs the ice speed
+                p.carryX = 0;           // and a moving solid's boost
                 if (s.grip && !p.grounded)
                 {
                     // a grip wall hit in the air holds you: no riding up it, and a press jumps you off
@@ -152,6 +157,7 @@ HR_MODES.hop = {
                         hrEmit('land', p);
                     }
                     p.vy = 0;
+                    p.carryX = 0;   // landing ends a moving solid's boost
                 }
                 else if (p.vy > 0)
                 {
@@ -159,6 +165,14 @@ HR_MODES.hop = {
                     p.vy = 0;
                 }
             }
+
+        // left a moving solid this step (jumped, or ran off its edge): keep its velocity, so it works as a boost.
+        // Sideways it stays until you land or bump a wall; its up or down speed adds to the jump's
+        if (ride && onSolid && !p.grounded && !p.cling)
+        {
+            p.carryX = ride.x * H.rideBoost;
+            p.vy += ride.y * H.rideBoost;
+        }
 
         // somersault: a full turn forward (clockwise when facing right), eased; landing mid-flip rolls the rest quickly
         if (p.flipT >= 0)
