@@ -148,8 +148,8 @@ HR_LEVELS.hop = [
         solids: [
             {l: -15.75, r: -9.25, top: 1.5},
             {l: 9, r: 13, top: -1, bottom: -2.75, finish: true},
-            {l: 0.25, r: 5, top: 1.5, bottom: 0.75, move: {x: -9.5, y: 0, t: 3}},
-            {l: 3, r: 7.25, top: -1.25, bottom: -2, sticky: true},
+            {l: -8.75, r: -4, top: -4.75, bottom: -5.5, move: {x: 4.25, y: 11.25, t: 3}},
+            {l: 3, r: 7.25, top: 3, bottom: -6.75, sticky: true},
         ],
     },
 ];
