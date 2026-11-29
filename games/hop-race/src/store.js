@@ -4,7 +4,7 @@
     The catalog is 26 hats (GDD §7's 8, with a football helmet for the propeller, and 15 more) with placeholder prices.
     The moustache is a "hat" too: one item is worn at a time.
     Economy (GDD §7): coins come from medals (src/medals.js: 25 bronze, +50 silver, +75 gold, once per level), from
-    every finish (5, replays too) and from rewarded ads; hats are the only thing to spend them on. hrEconReport() in the console prints the budget.
+    every finish (5, replays too) and from rewarded ads (50 in the store, or 3x a finish's coins on the level complete screen); hats are the only thing to spend them on. hrEconReport() in the console prints the budget.
 */
 
 'use strict';
@@ -50,6 +50,30 @@ function hrStoreWatchAd()
         hrStoreGotT = timeReal;
         hrSfx.star.play();
         hrGaDesign('store:ad:reward', HR_STORE_AD_COINS);
+    });
+}
+
+// "Watch an ad: 3x coins" on the level complete screen: the same rewarded ad, then twice this finish's coins
+// again (the finish and any first-time medal), once per finish. The screen's buttons then skip their midroll
+const HR_FINISH_AD_MULT = 3;
+
+function hrFinishCanTriple() { return hrScreen == 'complete' && !!hrResult?.coins && !hrResult.tripled && hrCmgCanReward(); }
+
+function hrFinishWatchAd()
+{
+    const r = hrResult;
+    if (!hrFinishCanTriple()) return;
+    hrCmgRewardAd(() =>
+    {
+        if (r.tripled) return;
+        const extra = r.coins * (HR_FINISH_AD_MULT - 1);
+        r.tripled = true;
+        r.coins += extra;
+        r.tripleT = hrScreenT;
+        hrStoreAddCoins(extra);
+        hrSfx.star.play();
+        hrGaDesign('store:ad:triple', extra);
+        if (hrScreen == 'complete') hrFocus = hrUiButtons().findIndex(b => b.focus);   // the ad button is gone: back to Next
     });
 }
 

@@ -91,8 +91,8 @@ HR_VERSUS.climb = [
             {l: -7, r: -2, top: 2.5},
             {l: -2, r: 4, top: 4},
             {l: 4, r: 7, top: 1.5},            // a trough to climb out of
-            {l: 7, r: 10.5, top: 4.5},
-            {l: 10.5, r: 16, top: 4.5, finish: true},
+            {l: 7, r: 10.5, top: 4},
+            {l: 10.5, r: 16, top: 4, finish: true},
         ],
     },
 ];

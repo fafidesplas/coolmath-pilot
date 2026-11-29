@@ -13,6 +13,7 @@ function hrAudioInit()
         charge:    new SoundGenerator({frequency: 200, release: .03, volume: .15}),
         jump:      new SoundGenerator({frequency: 300, release: .12, slide: .3, volume: .5}),
         land:      new SoundGenerator({frequency: 120, release: .06, slide: -.2, volume: .4}),
+        splash:    new SoundGenerator({frequency: 160, release: .3, slide: -.4, noise: 6, volume: .4}),
         fall:      new SoundGenerator({frequency: 400, release: .4, slide: -.8, volume: .4}),
         finish:    new SoundGenerator({frequency: 600, release: .5, pitchJump: 400, pitchJumpTime: .1, repeatTime: .12, volume: .5}),
         star:      new SoundGenerator({frequency: 700, release: .25, slide: .4, volume: .4}),

@@ -19,12 +19,12 @@ const HR_TEAL   = hrHex('#7FD1C7');
 const HR_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const HR_FONT_STYLE = '800';
 
-// GDD §11 world ids; `ready` worlds have levels in levels/<id>.js; verb goes in the start prompt ("P1: Press A to run")
+// GDD §11 world ids; `ready` worlds have levels in levels/<id>.js; verb goes in the start prompt ("P1: Press A to run"); `prompt` replaces "Press # to <verb>" (# is the key)
 // hidden worlds (GDD §13 Rejected) keep their code but have no levels anywhere
 const HR_WORLDS = [
     {id: 'hop',     name: 'Hop',     verb: 'run',   ga: 'world01', bg: HR_YELLOW, hint: 'Press: jump · Hold: higher'},
     {id: 'rocket',  name: 'Rocket',  verb: 'blast', ga: 'world02', bg: HR_CORAL,  hint: 'Hold: aim · Release: blast'},
-    {id: 'grapple', name: 'Grapple', verb: 'hook',  ga: 'world03', bg: HR_TEAL,   hint: 'Hold: reel in · Release: fly'},
+    {id: 'grapple', name: 'Grapple', verb: 'hook',  prompt: 'Hold # to extend hook', ga: 'world03', bg: HR_TEAL,   hint: 'Hold: reel in · Release: fly'},
     {id: 'phase',   name: 'Phase',   verb: 'melt',  ga: 'world04', bg: HR_YELLOW, hint: 'Press: next state', hidden: true},
     {id: 'climb',   name: 'Climb',   verb: 'swing', ga: 'world05', bg: HR_CORAL,  hint: 'Hold: swing · Release: stop'},   // grew from a Lab world
     {id: 'leap',    name: 'Leap',    verb: 'leap',  ga: 'world06', bg: HR_YELLOW, hint: 'Hold: charge · Release: leap', hidden: true},  // Hop's old charge hop (2026-11-13); hidden for now (owner, 2026-11-13)

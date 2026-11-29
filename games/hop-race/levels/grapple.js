@@ -70,9 +70,10 @@ HR_VERSUS.grapple = [
             {l: -19, r: -12, top: 2},
             {l: -5, r: 1, top: 2},
             {l: 8, r: 12, top: 2},
-            {l: -9.5, r: -8, top: 9.125, bottom: 5.5},   // pillars over the pits; the lane's ceiling holds a hook too
-            {l: 4, r: 5.5, top: 9.125, bottom: 5.5},
+            {l: 4, r: 5.5, top: 9.125, bottom: 5.5},   // a pillar over the second pit; the lane's ceiling holds a hook too
             {l: 12, r: 19, top: 2, finish: true},
+            {l: -12, r: -5, top: 1.5, bottom: -0.5, pool: true},
+            {l: 1, r: 8, top: 1.5, bottom: -0.5, pool: true},
         ],
     },
 ];

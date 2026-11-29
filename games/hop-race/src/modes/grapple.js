@@ -24,6 +24,8 @@ const HR_GRAPPLE = {
 };
 
 HR_MODES.grapple = {
+    reach(p) { return Math.sin(p.aimA) * .78 + .3; },   // the launcher's top above the center (sinking in a pool, player.js)
+
     reset(p)
     {
         p.grounded = true;

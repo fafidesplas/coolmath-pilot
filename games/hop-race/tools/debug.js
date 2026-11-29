@@ -9,6 +9,8 @@
     - Rocket: every value in HR_ROCKET (gravity, aim turn speed, rocket speed, cooldown, recoil, blast and ground values).
       "Copy values" puts the whole HR_ROCKET block on the clipboard, comments included, ready to paste over it in src/modes/rocket.js.
     - Hop: HR_HOP.sticky, how much a sticky floor holds you (0 plain floor, 1 stuck). Copy the value into src/modes/hop.js by hand.
+    - Pits: HR_SINK, how long a player sinks in a boiling pit before going back to the start, and how fast.
+      "Copy values" puts the HR_SINK block on the clipboard, ready to paste over it in src/player.js.
 */
 
 'use strict';
@@ -62,6 +64,14 @@ window.hrDebug = (() =>
     ];
     const ROCKET_DEFAULT = {...HR_ROCKET};
 
+    // pits: [key, label, min, max, step, source comment]
+    const SINK_ROWS = [
+        ['time',  'Sink time (s)', .1, 3, .05, 'how long a sink lasts before going back to the start (s); never before all of the player is under'],
+        ['drift', 'Sink speed',    .5, 12, .5, 'the slow speed the thick ink settles a fall to (u/s)'],
+        ['max',   'Longest (s)',   .5, 6, .1,  'the longest sink, a safety net if something never gets all the way under (s)'],
+    ];
+    const SINK_DEFAULT = {...HR_SINK};
+
     ///////////////////////////////////////////////////////////////////////////
     // the panel (DOM, top left)
 
@@ -101,6 +111,12 @@ window.hrDebug = (() =>
         el('div', {style: 'border-top:1px solid #4A4552;margin-top:10px;padding-top:8px'}, [
             el('b', {textContent: 'Hop'}),
             tuneRow('Sticky', 0, .95, .05, () => HR_HOP.sticky, v => HR_HOP.sticky = v)]),
+        el('div', {style: 'border-top:1px solid #4A4552;margin-top:10px;padding-top:8px'}, [
+            el('b', {textContent: 'Pits'}),
+            ...SINK_ROWS.map(([k, label, min, max, step]) => tuneRow(label, min, max, step, () => HR_SINK[k], v => HR_SINK[k] = v)),
+            el('div', {style: 'display:flex;gap:6px;margin-top:6px'}, [
+                button('Copy values', () => copyBlock('HR_SINK', HR_SINK, SINK_ROWS, 19)),
+                button('Reset', () => { Object.assign(HR_SINK, SINK_DEFAULT); rows.forEach(f => f()); })])]),
         el('div', {textContent: 'Type "debug" to close. Not saved.', style: 'color:#6E6976;font-size:11px;margin-top:6px'}));
 
     // one tuning row: label, slider, number box; get/set read and write the live value
@@ -130,14 +146,17 @@ window.hrDebug = (() =>
     }
 
     // the whole HR_ROCKET block, comments included, for src/modes/rocket.js
-    function copyRocket()
+    function copyRocket() { copyBlock('HR_ROCKET', HR_ROCKET, ROCKET_ROWS, 24); }
+
+    // a tuning block as source, comments included, on the clipboard (and the console)
+    function copyBlock(name, obj, list, pad)
     {
-        const lines = ROCKET_ROWS.map(([k, , , , , c]) =>
+        const lines = list.map(([k, , , , , c]) =>
         {
-            const head = `    ${k}: ${+HR_ROCKET[k].toFixed(3)},`;
-            return c ? head.padEnd(24) + '// ' + c : head;
+            const head = `    ${k}: ${+obj[k].toFixed(3)},`;
+            return c ? head.padEnd(pad) + '// ' + c : head;
         });
-        const text = `const HR_ROCKET = {\n${lines.join('\n')}\n};\n`;
+        const text = `const ${name} = {\n${lines.join('\n')}\n};\n`;
         navigator.clipboard?.writeText(text).catch(() => {});
         console.log(text);
     }

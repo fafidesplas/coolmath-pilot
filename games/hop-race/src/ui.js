@@ -145,8 +145,13 @@ function hrUiButtons()
         const next = isUnlocked(hrWorld, hrLevelIndex + 1);   // false past the world's last level
         const acts = [['Menu', () => hrGo('title')], ['Retry', () => hrStartLevel(hrWorld, hrLevelIndex, false)],
             ['Next', () => next ? hrStartLevel(hrWorld, hrLevelIndex + 1, false) : hrToLevels()]];
+        // no midroll after a rewarded ad on this screen
         acts.forEach(([label, act], i) => add({id: label, x: W / 2 + (i - 1) * 230 * u, y: H * .8, w: 210 * u, h: 76 * u,
-            label, act: hrThenAdBreak(act), big: i == 2, focus: i == 2}));
+            label, act: hrResult.tripled ? act : hrThenAdBreak(act), big: i == 2, focus: i == 2}));
+        // triple this finish's coins for a rewarded ad: only with the Coolmath SDK, gone once used
+        if (hrFinishCanTriple())
+            add({id: 'tripleAd', x: W / 2, y: H * .92, w: 420 * u, h: 58 * u, label: `Watch an ad: ${HR_FINISH_AD_MULT}x coins`,
+                act: hrFinishWatchAd});
     }
     else if (hrScreen == 'match')
     {
@@ -853,8 +858,9 @@ function hrDrawComplete(W, H, u, y0)
     if (t < HR_MEDAL_POP_T || !r.runMedal) return;
     const pop = max(.01, hrEaseBack((t - HR_MEDAL_POP_T) / .25)), d = 46 * u * pop, my = H * .63 + y0;
     const name = HR_MEDALS[r.runMedal].name + (r.coins ? `   +${r.coins} coins` : '');
+    const grow = r.tripled ? 1 + .25 * clamp(1 - (t - r.tripleT) / .3) : 1;   // the tripled coins pop
     hrDrawMedal(r.runMedal, W / 2 - 150 * u, my + 6 * u, d, HR_INK, hrScreenBg());
-    hrText(name, W / 2 - 110 * u, my, 32 * u * pop, HR_INK, 'left');
+    hrText(name, W / 2 - 110 * u, my, 32 * u * pop * grow, HR_INK, 'left');
     const nextMs = r.medal < 3 ? hrMedalTarget(hrLevelDef().id, r.medal + 1) : 0;
     if (nextMs) hrText(`${HR_MEDALS[r.medal + 1].name} at ${hrFmt(nextMs)}`, W / 2, H * .705 + y0, 22 * u, HR_INK.scale(1, .7));
 }

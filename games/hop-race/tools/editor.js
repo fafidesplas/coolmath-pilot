@@ -323,7 +323,7 @@ window.hrEditor = (() =>
         if (!ED.active) return;
         if (cmd && e.code == 'KeyZ') { e.preventDefault(); return e.shiftKey ? doRedo() : doUndo(); }
         if (cmd) return;
-        const s = selSolid(), flagKeys = {KeyG: 'grip', KeyI: 'ice', KeyK: 'sticky', KeyN: 'nogrip', KeyX: 'finish', KeyB: 'breakable'};
+        const s = selSolid(), flagKeys = {KeyG: 'grip', KeyI: 'ice', KeyK: 'sticky', KeyN: 'nogrip', KeyX: 'finish', KeyB: 'breakable', KeyW: 'pool'};
         if (e.code == 'KeyB' && !HR_BREAKABLE_WORLDS.includes(HR_WORLDS[world].id)) return;   // breakable solids: Rocket and Grapple
         if (flagKeys[e.code] && s) { snapshot(); touch(s); s[flagKeys[e.code]] ? delete s[flagKeys[e.code]] : s[flagKeys[e.code]] = true; return changed(); }
         const nudge = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1]}[e.code];
@@ -474,7 +474,7 @@ window.hrEditor = (() =>
     // solids keep the files' order: l, r, top, bottom, then the flags
     function solidLit(s)
     {
-        const keys = ['l', 'r', 'top', 'bottom', 'grip', 'ice', 'sticky', 'nogrip', 'breakable', 'finish', 'move'];
+        const keys = ['l', 'r', 'top', 'bottom', 'grip', 'ice', 'sticky', 'nogrip', 'breakable', 'finish', 'pool', 'move'];
         const o = {};
         for (const k of keys) if (s[k] !== undefined && s[k] !== false) o[k] = s[k];
         for (const k of Object.keys(s)) if (!keys.includes(k)) o[k] = s[k];
@@ -946,8 +946,9 @@ window.hrEditor = (() =>
             const n = k => input('number', () => s[k], v => { touch(s); s[k] = v; }, {step: .25});
             panel.append(el('div', {className: 'grid4'}, [field('left', n('l')), field('right', n('r')), field('top', n('top')),
                 s.bottom === undefined ? el('label', {}, [el('span', {textContent: 'bottom'}), 'floor (F)']) : field('bottom', n('bottom'))]));
-            const flags = [['grip', 'grip wall (G)'], ['ice', 'ice (I)'], ['sticky', 'sticky (K)'], ['nogrip', 'no-grip (N)'], ['finish', 'finish (X)'], ['breakable', 'breakable (B)']];
+            const flags = [['pool', 'boiling pit (W)'], ['grip', 'grip wall (G)'], ['ice', 'ice (I)'], ['sticky', 'sticky (K)'], ['nogrip', 'no-grip (N)'], ['finish', 'finish (X)'], ['breakable', 'breakable (B)']];
             if (!HR_BREAKABLE_WORLDS.includes(HR_WORLDS[world].id) && !s.breakable) flags.pop();   // breakable: Rocket and Grapple
+            if (s.pool) panel.append(el('div', {className: 'keys', textContent: 'A boiling pit: not solid. Its top is the surface; falling in sinks you and sends you back to the start.'}));
             for (const [k, label] of flags) panel.append(checkbox(label, () => s[k], v => { touch(s); v ? s[k] = true : delete s[k]; }));
             if (sel.type == 'solid')
                 panel.append(checkbox('moving (M)', () => s.move, v => { touch(s); v ? s.move = {x: 4, y: 0, t: 2} : delete s.move; }));
@@ -973,7 +974,7 @@ window.hrEditor = (() =>
             <b>E</b> play / edit · <b>Shift+E</b> play from the mouse<br>
             <b>drag</b> move · <b>drag an edge</b> resize · <b>drag empty space</b> new solid<br>
             <b>Alt</b> no snap · <b>arrows</b> nudge (Shift: 1 u)<br>
-            <b>G I K N X</b> grip, ice, sticky, no-grip, finish${HR_BREAKABLE_WORLDS.includes(HR_WORLDS[world].id) ? ', <b>B</b> breakable' : ''}<br>
+            <b>W</b> boiling pit · <b>G I K N X</b> grip, ice, sticky, no-grip, finish${HR_BREAKABLE_WORLDS.includes(HR_WORLDS[world].id) ? ', <b>B</b> breakable' : ''}<br>
             <b>M</b> moving (drag its ghost: turn-back spot)<br>
             <b>F</b> floor / floating · <b>H</b> hanging from the top<br>
             <b>T</b> solid ↔ gate (Rocket) · <b>D</b> duplicate · <b>Delete</b> remove<br>

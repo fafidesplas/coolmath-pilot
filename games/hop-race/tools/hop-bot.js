@@ -49,7 +49,7 @@ window.hopBot = function (levelId, opts = {})
     {
         const out = [];
         load(s);
-        const f0 = p.falls, end = () => p.finished ? 'finish' : p.falls > f0 ? 'dead' : null;
+        const f0 = p.falls, end = () => p.finished ? 'finish' : p.falls > f0 || p.sinkT >= 0 ? 'dead' : null;   // sinking in a pool counts as dead
         let air = false;
         for (let wait = 0; wait <= WAIT; wait++)
         {

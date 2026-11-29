@@ -37,7 +37,7 @@ function hrMakePlayer(index)
         color: index ? HR_RED : HR_BLUE,
         x: 0, y: 0, vx: 0, vy: 0, down: false, squash: 0, crouch: 0, pinch: 0, lean: 0, squint: 0, eyeDrop: 0, land: 0, landT: -1, idleT: 0, trail: [],
         eye: {x: 0, y: 0, vx: 0, vy: 0},   // pupil offset from the eye center, on a spring
-        falls: 0, finished: false, blinkIn: rand(1, 4), blinkT: -1};
+        falls: 0, sinkT: -1, finished: false, blinkIn: rand(1, 4), blinkT: -1};
     p.pupilKick = (vx, vy) => { p.eye.vx += vx * 8; p.eye.vy += vy * 8; };
     return p;
 }
@@ -52,6 +52,7 @@ function hrResetPlayer(p)
     p.y = hrLevel.start.y - hrLaneDrop(p) + HR_PSIZE / 2;
     p.vx = p.vy = 0;
     p.down = false;
+    p.sinkT = -1;   // seconds spent sinking in a pit's pool, -1 when not in one
     p.squash = p.crouch = p.pinch = p.lean = p.squint = p.eyeDrop = 0;
     p.look = undefined;
     p.landT = -1;
@@ -72,15 +73,78 @@ function hrRespawn(p, down)
     hrEmit('fall', p);
 }
 
+// sinking in a pit's pool; tune live in the debug panel (type "debug"), Pits section; "Copy values" gives this block back
+const HR_SINK = {
+    time:   .8,    // how long a sink lasts before going back to the start (s); never before all of the player is under
+    drift:  4,     // the slow speed the thick ink settles a fall to (u/s)
+    max:    3,     // the longest sink, a safety net if something never gets all the way under (s)
+};
+
+// a player's center went under a pool's surface: splash, let go of whatever the mode holds, start sinking
+function hrStartSink(p, pit)
+{
+    hrSfx.splash.play();
+    hrPoolSplash(p.x, pit, -p.vy);
+    p.sinkT = 0;
+    p.sinkPit = pit;
+    p.vy = max(p.vy, -7);
+    p.hook = p.pin = null; p.armW = 0;   // Grapple's hook and Climb's suction cup let go
+    p.cool = 1;   // Rocket and Grapple hide the sight line while cooling down; hrResetPlayer clears it
+}
+
+// how far above the player's center anything of them is drawn now: the body, or the mode's arm or launcher at
+// its current angle (so an arm pointing straight up has to sink out of sight too)
+function hrSinkReach(p) { return max(HR_PSIZE * .6, hrMode().reach?.(p) ?? 0); }
+
+// sinking: thick ink slows the fall to a slow drift down; after HR_SINK.time, once all of the player, arm
+// included, is under even the lowest dip of the churning surface, back to the start
+function hrSinkStep(p, input)
+{
+    const dt = timeDelta, pit = p.sinkPit;
+    p.vx *= .8;
+    p.vy += (-HR_SINK.drift - p.vy) * .12;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    // no walls while sinking, so stay inside the pit's width instead of drifting into the floor beside it
+    const half = HR_PSIZE / 2;
+    p.x = pit.r - pit.l > 2 * half ? clamp(p.x, pit.l + half, pit.r - half) : (pit.l + pit.r) / 2;
+    p.sinkT += dt;
+    const under = p.y + hrSinkReach(p) < pit.surface - .45 * pit.k;   // .45: the deepest wave dip
+    if (under && p.sinkT >= HR_SINK.time || p.sinkT >= max(HR_SINK.max, HR_SINK.time)) hrRespawn(p, input.down);
+}
+
+// draw a sinking player cut off where they would show over the floor beside the pit (a sideways arm sinking
+// into it) and at the pool's bottom (so on a stacked level's thin lane band they never show in the lane below).
+// The clip is three side-by-side screen rects: left of the pit above the left floor's top, the pit's width down
+// to the pool's bottom, right of the pit above the right floor's top
+function hrDrawSinking(p, draw)
+{
+    if (!(p.sinkT >= 0)) return draw();
+    const pit = p.sinkPit, W = drawContext.canvas.width, sy = y => clamp(worldToScreen(vec2(0, y)).y, 0, drawContext.canvas.height);
+    const l = worldToScreen(vec2(pit.l, 0)).x, r = worldToScreen(vec2(pit.r, 0)).x;
+    drawContext.save();
+    drawContext.beginPath();
+    if (pit.topL < Infinity) drawContext.rect(0, 0, max(0, l), sy(pit.topL));
+    drawContext.rect(l, 0, r - l, sy(pit.y - pit.deep));
+    if (pit.topR < Infinity) drawContext.rect(r, 0, max(0, W - r), sy(pit.topR));
+    drawContext.clip();
+    draw();
+    drawContext.restore();
+}
+
 // one fixed step for one player; input is {down, pressed, released}
 function hrPlayerStep(p, input)
 {
-    if (!p.finished)
+    if (p.sinkT >= 0) hrSinkStep(p, input);
+    else if (!p.finished)
     {
         hrMode().step(p, input);
 
         // GDD §3.1: falling sends you back to the start with zero speed, the timer keeps running
-        if (p.y < hrKillY(p)) hrRespawn(p, input.down);
+        // landing in a pit's pool first sinks you out of sight (hrSinkStep), then sends you back
+        // (a pool takes you falling in or walking in on the floor under it)
+        const pit = !hrMode().drawPlayer && hrPitAt(p.x, p.y);
+        if (pit) hrStartSink(p, pit);
+        else if (p.y < hrKillY(p)) hrRespawn(p, input.down);
         else if (hrMode().finished ? hrMode().finished(p) : hrTouchingFinish(p.x, p.y))
         {
             p.finished = true;
@@ -94,7 +158,7 @@ function hrPlayerStep(p, input)
     if (!p.down && (!p.running || p.finished)) { p.crouch *= .7; p.pinch *= .7; p.lean *= .7; p.squint *= .7; p.eyeDrop *= .7; }
 
     // trail while airborne
-    if (!p.grounded && !p.cling && !p.finished) p.trail.push(vec2(p.x, p.y));
+    if (!p.grounded && !p.cling && !p.finished && !(p.sinkT >= 0)) p.trail.push(vec2(p.x, p.y));
     else if (p.trail.length) p.trail.shift();
     if (p.trail.length > 8) p.trail.shift();
 

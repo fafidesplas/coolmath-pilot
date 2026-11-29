@@ -98,6 +98,8 @@ function hrClimbBodyOut(p)
 }
 
 HR_MODES.climb = {
+    reach(p) { return Math.sin(p.aimA) * HR_CLIMB.arm + HR_CLIMB.headR; },   // the head's top above the center (sinking in a pool, player.js)
+
     reset(p)
     {
         p.grounded = true;

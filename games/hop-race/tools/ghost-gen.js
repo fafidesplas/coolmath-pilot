@@ -143,7 +143,7 @@ function leapGhost(id)
                 step(i < hold);
                 frames++;
                 if (p.finished) return {frames, finish: true};
-                if (p.falls > f0) return null;
+                if (p.falls > f0 || p.sinkT >= 0) return null;
                 a ||= !p.grounded && !p.cling;
                 if (a && (p.grounded && !p.vx || p.cling)) return {frames, node: snap()};
             }

@@ -9,6 +9,16 @@ let hrPulse = 0;   // the one soft background pulse on finish, 1 -> 0
 
 function hrWorldBg() { return HR_WORLDS[hrWorld].bg; }
 
+// Two level pieces that share an edge exactly still show a hairline: Canvas 2D antialiases each piece's edge on its
+// own, so the shared pixel row ends up part ink and part background (a light 1 px seam). Every ink block is drawn
+// grown by half a device pixel here, so neighbours overlap by one pixel of the same flat ink and the seam is gone.
+// Only the drawing grows: the colliders, the level data and the editor's boxes keep their exact sizes.
+function hrInkRect(l, r, bottom, top)
+{
+    const bl = cameraScale > 0 ? .5 / cameraScale : 0;   // guard the very first frame, before the camera is fitted
+    drawRect(vec2((l + r) / 2, (top + bottom) / 2), vec2(r - l + 2 * bl, top - bottom + 2 * bl), HR_INK);
+}
+
 function hrDrawBackground()
 {
     const bg = hrScreenBg().lerp(HR_WHITE, .35 * hrPulse);
@@ -29,7 +39,7 @@ function hrDrawLevel()
             // the level box's side walls, as thick as the camera margin, so on wide screens the HUD
             // buttons beyond them stay on the background
             const l = s.l < 0 ? s.r - HR_MARGIN : s.l, r = s.r > 0 ? s.l + HR_MARGIN : s.r;
-            drawRect(vec2((l + r) / 2, 0), vec2(r - l, 2 * (hh + far)), HR_INK);
+            hrInkRect(l, r, -hh - far, hh + far);
             continue;
         }
         // solids that touch the level box edge are drawn on to the screen edge; floating ones (ceilings)
@@ -37,11 +47,117 @@ function hrDrawLevel()
         const side = s.bottom < -hh ? far : HR_MARGIN;
         const l = s.l <= -hw + .01 ? -hw - side : s.l, r = s.r >= hw - .01 ? hw + side : s.r;
         const top = s.top >= hh - .01 ? s.top + far : s.top;
-        drawRect(vec2((l + r) / 2, (top + s.bottom) / 2), vec2(r - l, top - s.bottom), HR_INK);
+        hrInkRect(l, r, s.bottom, top);
         if (s.grip) hrDrawSawtooth(s);
         if (s.ice) hrDrawIce(s);
         if (s.sticky) hrDrawSticky(s);
         if (s.breakable) hrDrawCracks(s);
+    }
+}
+
+// boiling pits (GDD §9, owner 2026-11-29): only the ones placed in the editor (hrLevel.pools); gaps in the floor
+// stay empty background, and falling through one is the plain kill-line fall (player.js).
+// Each pit: {l, r, y (its floor line), deep (how far it runs below that), k (size of the boil), surface,
+// topL / topR (top of the floor beside it on each side; Infinity at the level's side wall)}
+function hrPits()
+{
+    const L = hrLevel, hw = L.w / 2;
+    // the top of whatever stands beside x (sides: s => s.r for the left, s => s.l for the right) between lo and hi
+    const beside = (x, edge, lo, hi, least) => x <= -hw + .01 || x >= hw - .01 ? Infinity
+        : max(least, ...L.solids.filter(s => !s.gate && Math.abs(edge(s) - x) < .06 && s.bottom < hi && s.top > lo).map(s => s.top));
+    return L.pools.map(s => ({l: s.l, r: s.r, y: s.bottom, deep: 0, k: clamp((s.top - s.bottom) / 2.5, .4, 1), surface: s.top,
+        topL: beside(s.l, q => q.r, s.bottom, s.top, s.top), topR: beside(s.r, q => q.l, s.bottom, s.top, s.top)}));
+}
+
+// the pit a point is in: inside a stretch, under its calm surface line
+function hrPitAt(x, y)
+{
+    for (const pit of hrPits())
+        if (x > pit.l && x < pit.r && y < pit.surface && y > pit.y - pit.deep) return pit;
+}
+
+// drawn after the players (main.js), so a player who falls in sinks out of sight
+function hrDrawPits()
+{
+    if (hrPoolSplashes.length && time - hrPoolSplashes[0].t > 1) hrPoolSplashes = hrPoolSplashes.filter(sp => time - sp.t < 1);
+    for (const pit of hrPits()) hrDrawPool(pit);
+}
+
+// a player hitting the pool: a crown of ripples on the surface (hrPoolSplashes, by engine time) and ink droplets
+let hrPoolSplashes = [];
+function hrPoolSplash(x, pit, speed)
+{
+    const k = pit.k, n = 7 + Math.round(min(speed, 20) / 4);
+    hrPoolSplashes.push({x, t: time, k});
+    for (let i = n; i--;)
+    {
+        const side = i % 2 ? 1 : -1;
+        hrDropAdd(x + side * rand(.2, .7) * k, pit.surface, side * rand(1, 4.5) * k, rand(4, 7 + speed * .15) * k,
+            HR_INK, rand(.14, .26) * k, rand(.5, .8));
+    }
+}
+
+// one pit (hrPits): a pool of boiling ink. The surface churns with two crossing waves; bubbles rise inside it as
+// background-colored holes, swell into a dome on the surface, then pop into a few droplets. Each bubble slot re-rolls its spot every cycle from a
+// fixed hash, so the boil looks random but costs no state. Uses engine `time`, so it freezes when paused.
+function hrDrawPool(pit)
+{
+    const {l, r, y, deep, k} = pit, base = pit.surface, t = time, bg = hrWorldBg(), floor = y - deep;
+    const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+    const slotW = .8, slots = max(1, Math.round((r - l) / slotW)), sw = (r - l) / slots;
+    const bubbles = [];
+    for (let i = 0; i < slots; i++)
+    {
+        const period = .9 + hash(i, l) * 1, c = (t + hash(l, i) * period) / period, cycle = Math.floor(c);
+        bubbles.push({u: c - cycle, x: l + sw * (i + .2 + .6 * hash(i, cycle)), r: (.18 + .14 * hash(cycle, i)) * k});
+    }
+    // churning surface, raised where a bubble is breaking through
+    const surf = x =>
+    {
+        let h = base + k * (.1 * Math.sin(x * 2.1 + t * 3.2) + .07 * Math.sin(x * 3.9 - t * 4.1) + .04 * Math.sin(x * 7.3 + t * 6.5));
+        for (const b of bubbles)
+            if (b.u > .65 && b.u < .85)
+            {
+                const d = (x - b.x) / (b.r * 1.3), s = Math.sin((b.u - .65) / .2 * PI);
+                h += b.r * 1.4 * s * Math.exp(-d * d);
+            }
+        for (const sp of hrPoolSplashes)   // a splash: two crests running out from where a player went in
+        {
+            const a = t - sp.t;
+            if (a < 0 || a > .7 || x < l - 1 || x > r + 1) continue;
+            const fade = 1 - a / .7, w = .35 * sp.k;
+            for (const side of [-1, 1])
+            {
+                const d = (x - sp.x - side * a * 3.5 * sp.k) / w;
+                h += .55 * sp.k * fade * Math.exp(-d * d);
+            }
+            const d = (x - sp.x) / (.5 * sp.k);
+            h -= .35 * sp.k * fade * Math.exp(-d * d);   // and a dip where they went under
+        }
+        return h;
+    };
+    const n = max(2, Math.ceil((r - l) / .2)), bl = cameraScale > 0 ? .5 / cameraScale : 0;
+    // the outline runs along the floor from right to left, then back left to right along the churning surface. Both
+    // reach half a device pixel past the pit (like hrInkRect), so the pool has no seam against the floor beside it
+    const span = r - l + 2 * bl, pts = [vec2(r + bl, floor - bl), vec2(l - bl, floor - bl)];
+    for (let i = 0; i <= n; i++) { const x = l - bl + span * i / n; pts.push(vec2(x, surf(x))); }
+    drawPoly(pts, HR_INK);
+    for (const b of bubbles)
+    {
+        if (b.u < .65)   // rising: a hole that grows and wobbles on its way up
+        {
+            const p = b.u / .65, x = clamp(b.x + .08 * k * Math.sin(p * 9 + b.x), l + b.r, r - b.r);   // stays off the floor beside the pit
+            drawCircle(vec2(x, max(base - .25 * k - (1 - p) * .7 * k - b.r * .6, floor + b.r)), 2 * b.r * (.4 + .6 * p), bg);   // stays inside a shallow pool
+        }
+        else if (b.u > .85)   // popped: droplets fly up and fall back in
+        {
+            const p = (b.u - .85) / .15;
+            for (let j = -1; j <= 1; j++)
+            {
+                const vx = j * 1.1 + (hash(b.x, j) - .5) * .6, vy = 4.5 - Math.abs(j) * 1.2, ft = p * .55;
+                drawCircle(vec2(b.x + vx * ft * k, base + (vy * ft - 11 * ft * ft) * k + .1), .17 * k * (1 - p * .5), HR_INK);
+            }
+        }
     }
 }
 
@@ -123,9 +239,9 @@ function hrDrawGate(g)
         for (let i = 0; i < n; i++)
         {
             const x = s.l + (s.r - s.l) * (i + .5) / n;
-            drawRect(vec2(x, s.bottom + h / 2), vec2(.16, h), HR_INK);
+            hrInkRect(x - .08, x + .08, s.bottom, s.bottom + h);
         }
-        drawRect(vec2((s.l + s.r) / 2, s.bottom + .12), vec2(s.r - s.l, .24), HR_INK);
+        hrInkRect(s.l, s.r, s.bottom, s.bottom + .24);
         // dotted link from the button to the gate's foot
         const from = vec2(b.x, b.y), to = vec2((s.l + s.r) / 2, s.bottom + .3), d = to.distance(from);
         for (let t = .9; t < d - .3; t += .45)
@@ -165,7 +281,7 @@ function hrDrawFinish(s)
     // clipped to the level box: a finish block running past a side wall stops at it
     const hw = hrLevel.w / 2, hh = hrLevel.h / 2, top = min(s.top, hh + 1), bottom = max(s.bottom, -hh - 1);
     const l = max(s.l, -hw), r = min(s.r, hw), w = r - l, h = top - bottom, cap = min(.3, w / 6), pad = min(.07, h / 8);
-    drawRect(vec2((l + r) / 2, (top + bottom) / 2), vec2(w, h), HR_INK);
+    hrInkRect(l, r, bottom, top);
     const iw = w - 2 * cap, ih = h - 2 * pad, rows = max(2, Math.round(ih / .22)), ch = ih / rows;
     const cols = max(2, Math.round(iw / ch)), cw = iw / cols;
     for (let i = 0; i < cols; i++)
@@ -182,7 +298,7 @@ function hrDrawFinishFlag(x, y, dir = 1)
     const corner = (cx, cy) => vec2(cx, cy + Math.sin(time * 4 - cx * 2) * .14 * cx / w);
     const cell = (x0, x1, y0, y1) => [corner(x0, y0), corner(x1, y0), corner(x1, y1), corner(x0, y1)];
     const pos = vec2(x + dir * .1, y + pole);
-    drawRect(vec2(x, y + pole / 2), vec2(.2, pole), HR_INK);
+    hrInkRect(x - .1, x + .1, y, y + pole);
     for (let i = 0; i < cols; i++)
     for (let j = 0; j < rows; j++)
     {
@@ -236,12 +352,12 @@ function hrDrawPlayer(p, part = 'all')
 function hrDrawStartPrompts()
 {
     if (window.hrEditor?.active || hrScreen != 'playing') return;
-    const verb = HR_WORLDS[hrWorld].verb, size = .55, hw = hrLevel.w / 2;
+    const world = HR_WORLDS[hrWorld], action = world.prompt || `Press # to ${world.verb}`, size = .55, hw = hrLevel.w / 2;
     const [a, b] = hrPlayers, stacked = b && Math.abs(a.x - b.x) < 3 && Math.abs(a.y - b.y) < 1;
     for (const p of hrPlayers)
     {
         if (p.intro <= 0) continue;
-        const text = `${hrVersus ? p.name + ': ' : ''}Press ${p.letter} to ${verb}`, half = text.length * size * .29;
+        const text = `${hrVersus ? p.name + ': ' : ''}${action.replace('#', p.letter)}`, half = text.length * size * .29;
         const x = clamp(p.x, -hw + half + .3, hw - half - .3), y = p.y + HR_PSIZE / 2 + .9 + (stacked && !p.index ? .8 : 0) + (hrPlayerHat(p) ? .7 * HR_PSIZE : 0);   // stacked: P1 on top; clear of a hat
         hrWorldText(text, vec2(x, y), size, HR_INK.scale(1, p.intro));
     }
@@ -320,14 +436,14 @@ function hrSparkle(x, y)
 const HR_DROPS_MAX = 64, HR_DROP_GRAVITY = 35;
 const hrDrops = [];
 let hrDropsAlive = 0;
-function hrDropAdd(x, y, vx, vy)
+function hrDropAdd(x, y, vx, vy, color = HR_WHITE, size = rand(.07, .13), life = rand(.25, .45))
 {
     if (hrDropsAlive >= HR_DROPS_MAX) return;
     const d = hrDrops[hrDropsAlive] || (hrDrops[hrDropsAlive] = {pos: vec2(), vel: vec2()});
     hrDropsAlive++;
     d.pos.set(x, y); d.vel.set(vx, vy);
     d.floor = y;
-    d.t = 0; d.T = rand(.25, .45); d.size = rand(.07, .13);
+    d.t = 0; d.T = life; d.size = size; d.color = color;
 }
 
 // one droplet while running on ice: up and back from the foot, faster with k (0-1, share of ice speed)
@@ -364,11 +480,11 @@ function hrDrawDrops()
     {
         // a bead stretched along its motion, shrinking and fading out
         const d = hrDrops[i], k = 1 - d.t / d.T, s = d.size * (.5 + .5 * k);
-        drawEllipse(d.pos, vec2(s, s * 1.7), HR_WHITE.scale(1, min(1, k * 2)), d.vel.angle());
+        drawEllipse(d.pos, vec2(s, s * 1.7), d.color.scale(1, min(1, k * 2)), d.vel.angle());
     }
 }
 
-function hrClearDrops() { hrDropsAlive = 0; }
+function hrClearDrops() { hrDropsAlive = 0; hrPoolSplashes = []; }
 
 // rocket blast: a splash in the owner's color
 function hrBlastFx(pos, color)

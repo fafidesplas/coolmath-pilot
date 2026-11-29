@@ -1,5 +1,15 @@
 # Hop Race — devlog
 
+## 2026-11-29 — No more hairline seams between blocks
+- Two pieces that share an edge exactly still showed a light 1 px line: Canvas 2D antialiases each piece's own edge, so the shared pixel row came out part ink, part background. Every ink block is now drawn through `hrInkRect` (`src/render.js`), which grows the drawn rect by half a device pixel on each side so neighbours overlap by one pixel of the same flat ink. Drawing only: the colliders, the level data and the boxes in the editor keep their exact sizes, so nothing has to be overlapped by hand.
+- The same growth covers the level box's side walls, gate bars and their base, the finish block and its flag pole, and a boiling pit's foot and ends, where it meets the floor beside it.
+- A pit is one closed polygon (along the floor right to left, then back left to right along the churning surface), so growing its ends means walking the surface across the wider span. The first attempt bolted the two extra surface points on at the end instead, which folded the outline back over the pool and cut a diagonal of background through it (owner saw it at once). Now the surface is sampled once from the grown left end to the grown right end.
+- Checked with a throwaway in-page harness that reads the canvas back and counts partial-ink pixels pinned between solid ink: a test level with blocks stacked and side by side went from 495 seam pixels in a row and 849 in columns to 0, and 11 real levels (Hop, Rocket, Grapple, Climb) had no seam at 1280×720, 1920×1080, 800×450, 1024×768 or 640×360, with the four levels that carry pits (Hop 1–3, Grapple Versus Bunk Beds, both lanes) re-checked after the pit fix. The only lines it still finds are the 1 px gap between the two bars of the pause icon, which is meant.
+
+## 2026-11-29 — Pits floored with spikes
+- The empty pit under the level looked like a bottomless void. Every gap with no floor over the line a fall ends on is now floored with ink spikes (`hrDrawPits` in `src/render.js`): teeth on an ink base, 1.6 u tall at the level's bottom edge and 1 u on a stacked lane's band (the first pass drew 0.8 u teeth, which were too small to see from the platform), drawn after the solids so a spike bed under an overhang merges into it. The line is the level box's bottom edge, and on a stacked Versus level the band under each lane, so both lanes get spiked pits.
+- Drawing only: falling behaves exactly as before (the kill line is unchanged). Seen in the browser on Hop 1 (a 3 u gap), Hop 12 (the big pit, and the spikes meeting the sticky block) and Hop Versus 5 Two Floors (both lanes). Not yet looked at in Rocket, Grapple, Climb or Phase.
+
 ## 2026-11-29 — Versus rounds mix worlds
 - Play 2P went back to the last Versus world, and every round stayed in that world. Climb, Rocket and Grapple have one Versus level each, so a match there played the same level every round. Now `hrNextVersusLevel` (`src/main.js`) picks a random world, never the one just played, then a random level in it. Worlds and levels not played yet this match come first. Play 2P and Rematch start on a random level. `hrMatch.played` now holds level ids instead of indexes.
 - Checked in Node: the first four rounds of a match visit all four worlds, and no world came twice in a row in 2,000 simulated matches. In the game, Play 2P starts a match with no errors. A full match was not played through.
@@ -57,6 +67,11 @@
 - The ghost now starts off (Settings > Ghost turns it on). Saves from before get it turned off once. The level designs still change, so a ghost would race an old route.
 - Kept: recording your best run, `levels/ghosts.js` (medal target times come from it) and `tools/ghost-gen.js`.
 - Next: turn it back on by default once the levels are final, and make the built-in ghosts again first.
+
+## 2026-11-16 — Triple coins for a rewarded ad
+- Level complete screen: "Watch an ad: 3x coins" under Next / Retry / Menu, shown only with the Coolmath SDK. The ad triples that finish's coins (the 5, plus a first-time medal), once per finish; the screen's buttons then skip their midroll. Event `store:ad:triple`.
+- Not yet seen running: the button needs the SDK, so check it on Coolmath's test page.
+- Next: the economy. Tripling every first gold could pay 18,000 against a 6,700 catalog; retune prices or the multiplier.
 
 ## 2026-11-16 — Coins for every finish
 - Every finished level pays 5 coins (`HR_FINISH_COINS`), replays included: each solo finish on top of any medal, and each Versus round won. The level complete screen always shows the coins; the Versus round and match screens show "+5 coins".

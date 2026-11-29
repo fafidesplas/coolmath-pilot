@@ -4,7 +4,7 @@
 
 'use strict';
 
-let hrLevel = null;   // the loaded level: {def, w, h, killY, solids, gates, finishes, start}
+let hrLevel = null;   // the loaded level: {def, w, h, killY, solids, pools, gates, finishes, start}
 
 function hrLoadLevel(def)
 {
@@ -33,6 +33,10 @@ function hrLoadLevel(def)
             {...wide, top: stack.band / 2, bottom: -stack.band / 2, band: true},
             {...wide, top: -h / 2 + stack.band, bottom: killY - 30, band: true});
     }
+    // boiling pits placed in the editor (a solid with pool: true): not solids, so nothing stands on them; their top
+    // is the boiling surface and falling in sinks you (hrPits in render.js, hrStartSink in player.js)
+    const pools = src.filter(d => d.pool).map(d => ({l: d.l, r: d.r, top: d.top, bottom: d.bottom ?? killY - 30}));
+    src = src.filter(d => !d.pool);
     const solids = src.map(make);
     src.forEach((d, i) => { if (d.band) solids[i].band = true; });
     // GDD §3.1: the level box's left and right edges act as plain walls
@@ -52,7 +56,7 @@ function hrLoadLevel(def)
         return {solid, closedBottom: solid.bottom, button: g.button, open: 0, pressed: false};
     });
 
-    hrLevel = {def, w, h, killY, solids, gates, mirror: !!def.mirror, stack, clock: 0,
+    hrLevel = {def, w, h, killY, solids, pools, gates, mirror: !!def.mirror, stack, clock: 0,
         start: vec2(def.start.x, def.start.y),
         finishes: solids.filter(s => s.finish),   // GDD §3.1: touching one of these wins
     };
