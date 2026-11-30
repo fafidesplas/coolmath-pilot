@@ -11,7 +11,8 @@
     ".ohmygame/media/imported/Agent playtest 2026-11-29 16-32-00.mp4": "d5e23fe3-ca01-41e6-abcf-80ab6c79a5fe",
     ".ohmygame/media/imported/Agent playtest 2026-11-29 16-54-51.mp4": "d3c8a54f-5172-4504-840c-685b63bfebfa",
     ".ohmygame/local/references/image-3.png": "dc324ab4-687a-4987-a557-f59bcfb29b65",
-    ".ohmygame/local/references/image-4.png": "91092405-bb69-48a2-a61b-e3cedaa3102f"
+    ".ohmygame/local/references/image-4.png": "91092405-bb69-48a2-a61b-e3cedaa3102f",
+    ".ohmygame/local/references/image-5.png": "5254c6db-aeac-47b7-8085-3a065bf45e27"
   },
   "origins": {
     ".ohmygame/local/references/image.png": "uploaded",
@@ -27,7 +28,8 @@
     ".ohmygame/media/imported/Agent playtest 2026-11-29 16-54-51.mp4": "uploaded",
     ".ohmygame/media/generated/video-strip-c5c6a551-6950-4724-af42-6e2a067a654e.zip": "generated",
     ".ohmygame/local/references/image-3.png": "uploaded",
-    ".ohmygame/local/references/image-4.png": "uploaded"
+    ".ohmygame/local/references/image-4.png": "uploaded",
+    ".ohmygame/local/references/image-5.png": "uploaded"
   },
   "purposes": {
     ".ohmygame/local/references/image.png": "reference",
@@ -43,6 +45,7 @@
     ".ohmygame/media/imported/Agent playtest 2026-11-29 16-54-51.mp4": "asset",
     ".ohmygame/media/generated/video-strip-c5c6a551-6950-4724-af42-6e2a067a654e.zip": "asset",
     ".ohmygame/local/references/image-3.png": "reference",
-    ".ohmygame/local/references/image-4.png": "reference"
+    ".ohmygame/local/references/image-4.png": "reference",
+    ".ohmygame/local/references/image-5.png": "reference"
   }
 }

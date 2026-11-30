@@ -215,6 +215,7 @@ function gameInit()
 function gameUpdate()
 {
     if (hrSplashActive()) { hrPointerQueue = []; return; }   // the splash is not clickable
+    if (hrCmgFakeAdUpdate()) { hrPointerQueue = []; return; }   // the stand-in ad off Coolmath (src/cmg.js)
     if (window.hrEditor?.update()) return;   // the level editor has the frame
     hrInputBegin();
     hrUiAdvance(timeDelta);
@@ -337,7 +338,7 @@ function gameRender()
     window.hrEditor?.render();
 }
 
-function gameRenderPost() { hrUiRender(); hrSplashRender(); }
+function gameRenderPost() { hrUiRender(); hrCmgFakeAdRender(); hrSplashRender(); }
 
 ///////////////////////////////////////////////////////////////////////////////
 // testing hook (STANDARDS.md): read-only state plus helpers; win() is debug only

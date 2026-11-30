@@ -9,6 +9,9 @@
       on the adBreakComplete that ends a reward request.
     - The Coolmath splash screen on load, not clickable (input is ignored until it is gone).
     Offline, from file:// or outside the Coolmath iframe, the SDK is missing and every call does nothing.
+    - Off coolmathgames.com (the OhMyGame preview, a local server, file://) the game never calls the SDK, even
+      though index.html loads it: real ads there could leave a plain black screen that only a reload cleared.
+      Midrolls do nothing, and a rewarded ad is a 2 s stand-in card ("Ad plays here") that then pays its reward.
 */
 
 'use strict';
@@ -16,6 +19,9 @@
 let hrCmgPlayed = false;    // the 'start' event for level 0 (the Play button) is sent once per session
 let hrCmgInAd = false;      // true between adBreakStart and adBreakComplete
 let hrCmgReward = null;     // the reward to give when the requested rewarded ad ends
+let hrCmgFakeAdT = -1;      // timeReal when the stand-in rewarded ad started (off Coolmath), -1 when none
+const HR_CMG_LIVE = /(^|\.)coolmathgames\.com$/i.test(location.hostname);   // real ads only on Coolmath
+const HR_CMG_FAKE_AD_T = 2;  // seconds the stand-in ad lasts
 
 function hrCmgPost(evt, lvl)
 {
@@ -37,18 +43,44 @@ function hrCmgLevelStart(world, index, replay)
 // midroll: ask for an ad break; the game goes on, and pauses only if an ad really starts
 function hrCmgAdBreak()
 {
-    if (hrEditDef || typeof cmgAdBreak != 'function') return;
+    if (hrEditDef || !HR_CMG_LIVE || typeof cmgAdBreak != 'function') return;
     try { cmgAdBreak(); } catch {}
 }
 
-// rewarded ads: only offered when the SDK is there
-function hrCmgCanReward() { return typeof cmgRewardAds == 'function' && !hrEditDef && !hrCmgReward; }
+// rewarded ads: on Coolmath only offered when the SDK is there; elsewhere the stand-in ad is always there
+function hrCmgCanReward() { return (!HR_CMG_LIVE || typeof cmgRewardAds == 'function') && !hrEditDef && !hrCmgReward; }
 
 function hrCmgRewardAd(onReward)
 {
     if (!hrCmgCanReward()) return;
     hrCmgReward = onReward;   // set first: for a subscriber, adBreakComplete fires inside the call
+    if (!HR_CMG_LIVE) { hrCmgFakeAdT = timeReal; return; }
     try { cmgRewardAds(); } catch { hrCmgReward = null; }
+}
+
+// the stand-in rewarded ad off Coolmath: true while it shows (it takes the frame, so input waits); at the end it pays
+function hrCmgFakeAdUpdate()
+{
+    if (hrCmgFakeAdT < 0) return false;
+    if (timeReal - hrCmgFakeAdT < HR_CMG_FAKE_AD_T) return true;
+    hrCmgFakeAdT = -1;
+    const reward = hrCmgReward;
+    hrCmgReward = null;
+    reward?.();
+    return false;
+}
+
+// an ink card over the whole game with a bar that fills, so it reads as an ad break and not as a hang
+function hrCmgFakeAdRender()
+{
+    if (hrCmgFakeAdT < 0) return;
+    const W = mainCanvasSize.x, H = mainCanvasSize.y, u = hrUnit(), k = clamp((timeReal - hrCmgFakeAdT) / HR_CMG_FAKE_AD_T);
+    hrRect(W / 2, H / 2, W, H, HR_INK);
+    hrText('Ad plays here', W / 2, H * .42, 54 * u, HR_YELLOW, 'center', HR_INK);
+    hrText('A real ad plays only on Coolmath', W / 2, H * .52, 24 * u, HR_YELLOW.scale(1, .6), 'center', HR_INK);
+    const bw = 360 * u, bh = 12 * u;
+    hrRect(W / 2, H * .62, bw, bh, HR_YELLOW.scale(1, .25));
+    hrRect(W / 2 - bw / 2 + bw * k / 2, H * .62, bw * k, bh, HR_YELLOW);
 }
 
 function hrCmgInit()
@@ -63,6 +95,9 @@ function hrCmgInit()
     {
         hrCmgInAd = false;
         hrPointerQueue = [];      // clicks on the ad never reach the game
+        // the ad's frame keeps the keyboard after it closes, so the keys would do nothing until a click: take it back
+        if (document.activeElement && document.activeElement != document.body) document.activeElement.blur();
+        window.focus();
         setPaused(false);
         hrApplySound();           // back to the player's sound setting
         const reward = hrCmgReward;

@@ -415,5 +415,5 @@ function hrDrawHatIcon(id, x, y, s, maxH, main, accent)
     drawContext.restore();
 }
 
-// the hat a player wears (the store's pick; P2 has none until there is a P2 pick)
+// the hat a player wears (each player's pick in the store)
 function hrPlayerHat(p) { return hrSave.hats[p.index ? 'p2' : 'p1']; }

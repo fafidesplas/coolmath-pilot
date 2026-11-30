@@ -48,7 +48,7 @@ function hrDrawLevel()
         const l = s.l <= -hw + .01 ? -hw - side : s.l, r = s.r >= hw - .01 ? hw + side : s.r;
         const top = s.top >= hh - .01 ? s.top + far : s.top;
         hrInkRect(l, r, s.bottom, top);
-        if (s.grip) hrDrawSawtooth(s);
+        if (s.grip) hrDrawComb(s);
         if (s.ice) hrDrawIce(s);
         if (s.sticky) hrDrawSticky(s);
         if (s.breakable) hrDrawCracks(s);
@@ -263,15 +263,18 @@ function hrDrawGate(g)
     }
 }
 
-// grip walls: a sawtooth face on both sides
-function hrDrawSawtooth(s)
+// grip walls: a comb face on both sides
+function hrDrawComb(s)
 {
-    const tooth = .4, bottom = max(s.bottom, hrLevel.killY - 1);
-    for (let y = s.top - tooth / 2; y > bottom; y -= tooth)
+    // a comb down each side face: short, flat-ended teeth with round tips, close together (no sharp spikes)
+    // spread evenly over the face (about .24 u apart), so the end teeth sit inside it
+    const out = .18, thick = .12, bottom = max(s.bottom, hrLevel.killY - 1), n = max(1, Math.round((s.top - bottom) / .24)), pitch = (s.top - bottom) / n;
+    for (let i = 0; i < n; i++)
         for (const side of [-1, 1])
         {
-            const x = side < 0 ? s.l : s.r;
-            drawPoly([vec2(0, tooth / 2), vec2(side * .22, 0), vec2(0, -tooth / 2)], HR_INK, 0, HR_INK, vec2(x, y));
+            const y = s.top - pitch * (i + .5), x = side < 0 ? s.l : s.r, tip = x + side * (out - thick / 2);
+            hrInkRect(min(x, tip), max(x, tip), y - thick / 2, y + thick / 2);
+            drawCircle(vec2(tip, y), thick, HR_INK);
         }
 }
 

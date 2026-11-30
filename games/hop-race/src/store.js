@@ -1,6 +1,8 @@
 /*
     HOP RACE - cosmetics store (scaffolding). A catalog of items, a coin balance and owned items in the
-    save, buy and equip, and coins from a rewarded ad. The store screen's grid scrolls (src/ui.js). The hat art is in src/hats.js. Not built yet: a P2 pick.
+    save, buy and equip, and coins from a rewarded ad. The store screen's grid scrolls (src/ui.js). The hat art is in src/hats.js. P1 and P2 each pick
+    their own hat with their own cursor in the grid (hrStoreCursor): P1 moves with WASD and picks with Space, P2 with
+    the arrow keys and Enter; the mouse and touch pick for P1.
     The catalog is 26 hats (GDD §7's 8, with a football helmet for the propeller, and 15 more) with placeholder prices.
     The moustache is a "hat" too: one item is worn at a time.
     Economy (GDD §7): coins come from medals (src/medals.js: 25 bronze, +50 silver, +75 gold, once per level), from
@@ -77,6 +79,20 @@ function hrFinishWatchAd()
     });
 }
 
+// each player's cursor in the store: a tile index, or HR_STORE.length for the ad button under the grid
+const hrStoreCursor = {p1: 0, p2: 0};
+
+// when the store opens, each cursor starts on the hat that player wears, or P1 top left and P2 top right
+function hrStoreCursorReset(cols)
+{
+    for (const [player, start] of [['p1', 0], ['p2', min(cols, HR_STORE.length) - 1]])
+    {
+        const worn = HR_STORE.findIndex(it => hrStoreEquipped(it.id, player));
+        hrStoreCursor[player] = worn >= 0 ? worn : start;
+    }
+}
+
+function hrStoreColor(player) { return player == 'p2' ? HR_RED : HR_BLUE; }   // the player's body color (src/player.js)
 function hrStoreItem(id) { return HR_STORE.find(it => it.id == id); }
 function hrStoreOwned(id) { return hrSave.owned.includes(id); }
 function hrStoreEquipped(id, player = 'p1') { return hrSave.hats[player] == id; }
@@ -106,11 +122,12 @@ function hrStoreEquip(id, player = 'p1')
     hrSaveWrite();
 }
 
-// a store tile was pressed: equip what you own, buy what you can afford
-function hrStorePick(id)
+// a store tile was picked: equip what you own, buy what you can afford, on that player. A hat bought once can be
+// worn by both players
+function hrStorePick(id, player = 'p1')
 {
-    if (hrStoreOwned(id)) hrStoreEquip(id);
-    else if (hrStoreBuy(id)) hrStoreEquip(id);
+    if (hrStoreOwned(id)) hrStoreEquip(id, player);
+    else if (hrStoreBuy(id)) hrStoreEquip(id, player);
 }
 
 // the economy at a glance, for tuning prices against rewards: type hrEconReport() in the console

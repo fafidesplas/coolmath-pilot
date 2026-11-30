@@ -24,11 +24,11 @@ function hrGo(screen)
     hrScreen = screen;
     hrScreenT = 0;
     hrPress = null;
-    if (screen == 'store') hrStoreScroll = 0, hrStoreDrag = null;
+    if (screen == 'store') hrStoreScroll = 0, hrStoreDrag = null, hrStoreCursorReset(hrStoreLayout().cols);
     if (screen == 'levels') hrLevelPage = hrLevelPageOf(hrMenuVersus ? 0 : hrCardLevel(hrMenuWorld));
     const list = hrUiButtons();
     hrFocus = list.findIndex(b => b.focus);
-    if (hrFocus < 0 && screen != 'playing') hrFocus = list.findIndex(b => b.enabled !== false);
+    if (hrFocus < 0 && screen != 'playing' && screen != 'store') hrFocus = list.findIndex(b => b.enabled !== false);
 }
 
 function hrUiAdvance(dt)
@@ -85,11 +85,12 @@ function hrUiButtons()
             const col = i % L.cols, row = floor(i / L.cols);
             add({id: 'item:' + it.id, item: it, x: W / 2 + (col - (L.cols - 1) / 2) * L.tw * 1.07,
                 y: L.top + L.pad + L.th / 2 + row * L.pitch - hrStoreScroll * u, w: L.tw, h: L.th, clip: [L.top, L.bottom],
-                enabled: hrStoreOwned(it.id) || hrStoreCanBuy(it.id), focus: i == 0, act: () => hrStorePick(it.id)});
+                enabled: hrStoreOwned(it.id) || hrStoreCanBuy(it.id), storeIndex: i,
+                act: () => { hrStoreCursor.p1 = i; hrStorePick(it.id, 'p1'); }});   // the mouse and touch pick for P1
         });
         // dimmed when the Coolmath SDK is missing (offline, file://) or an ad is already running
         add({id: 'watchAd', x: W / 2, y: H * .88, w: 420 * u, h: 66 * u, label: `Watch an ad: +${HR_STORE_AD_COINS} coins`,
-            enabled: hrCmgCanReward(), act: hrStoreWatchAd});
+            enabled: hrCmgCanReward(), storeIndex: HR_STORE.length, act: hrStoreWatchAd});
     }
     else if (hrScreen == 'levels')
     {
@@ -322,6 +323,7 @@ function hrUiUpdate()
         if (keyWasPressed('KeyR')) return hrRestart();
     }
     else if (keyWasPressed('Escape') && ['levels', 'settings', 'store'].includes(hrScreen)) return hrBack();
+    if (hrScreen == 'store') return hrStoreKeys(list);
 
     // keyboard focus: arrows move between enabled buttons, Enter or Space presses
     const enabled = list.map((b, i) => i).filter(i => list[i].enabled !== false && list[i].id != 'back');
@@ -340,6 +342,42 @@ function hrUiUpdate()
     {
         if (!list[hrFocus] || list[hrFocus].enabled === false) hrFocus = enabled[0];
         hrUiActivate(list[hrFocus]);
+    }
+}
+
+// the store's two cursors: P1 moves with WASD and picks with Space, P2 with the arrow keys and Enter. Down from the
+// last row goes to the ad button; up from it goes back to the grid
+const HR_STORE_KEYS = {
+    p1: {left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', pick: ['Space']},
+    p2: {left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', pick: ['Enter', 'NumpadEnter']},
+};
+function hrStoreKeys(list)
+{
+    const n = HR_STORE.length, cols = hrStoreLayout().cols, rows = Math.ceil(n / cols);
+    for (const player of ['p1', 'p2'])
+    {
+        const k = HR_STORE_KEYS[player], was = hrStoreCursor[player];
+        let c = was;
+        if (c == n)
+        {
+            if (keyWasPressed(k.up)) c = player == 'p1' ? (rows - 1) * cols : n - 1;
+        }
+        else
+        {
+            if (keyWasPressed(k.left)) c = max(0, c - 1);
+            if (keyWasPressed(k.right)) c = min(n - 1, c + 1);
+            if (keyWasPressed(k.up) && c >= cols) c -= cols;
+            if (keyWasPressed(k.down)) c = c + cols < n ? c + cols : floor(c / cols) < rows - 1 ? n - 1 : n;
+        }
+        if (c != was)
+        {
+            hrStoreCursor[player] = c;
+            hrSfx.click.play();
+            hrStoreReveal(list.find(b => b.storeIndex == c));
+        }
+        const b = list.find(b => b.storeIndex == c);
+        if (b && k.pick.some(key => keyWasPressed(key)))
+            hrUiActivate(c < n ? {...b, act: () => hrStorePick(HR_STORE[c].id, player)} : b);
     }
 }
 
@@ -425,6 +463,7 @@ function hrDrawButton(b, i)
     const hovered = hrHover && hrHover.id == b.id && b.enabled !== false;
     const s = pressed ? .9 : focused || hovered ? 1.05 : 1, w = b.w * s, h = b.h * s;
     hrDrawButtonBody(b, w, h, s, focused);
+    if (b.storeIndex !== undefined && !b.item) hrDrawStoreCursors(b, w, h);   // the ad button (tiles draw theirs, clipped)
     if (hovered && !b.icon) hrDrawHoverEye(b, w, h);
 }
 
@@ -697,11 +736,53 @@ function hrDrawTile(b, w, h, focused)
     if (focused) hrRect(b.x, b.y + h / 2 + 14 * u, w * .5, 6 * u, HR_INK);
 }
 
-// store item: its hat (src/hats.js), name and state (equipped, owned or the price); what you can't afford yet is an outline
+// a player as they look in a race, for the store: their square, eye and hat, S pixels wide, standing on bottom and
+// facing dir (1 right, -1 left)
+function hrDrawStorePortrait(player, x, bottom, S, dir)
+{
+    const hat = hrSave.hats[player], top = bottom - S;
+    const drawHat = layer => hat && hrDrawHat(hat, vec2(x, top), (hx, hy) => vec2(hx * S * dir, hy * S), HR_INK, HR_WHITE,
+        timeReal, 0, true, layer, dir);
+    hrRect(x, top + S / 2, S, S, hrStoreColor(player));
+    drawHat(0);
+    // the eye in the top front corner, as in a race (src/render.js), blinking now and then; the two never blink together
+    const d = .625 * S, m = .0625 * S, ex = x + dir * (S / 2 - m - d / 2), ey = top + m + d / 2;
+    const t = (timeReal + (player == 'p2' ? 2.1 : 0)) % 4.3, open = t < HR_BLINK_T ? hrBlinkOpen(t) : 1;
+    drawEllipse(vec2(ex, ey), vec2(d, d * max(open, .12)), HR_WHITE, 0, 0, BLACK, false, true);
+    if (open > .5) drawEllipse(vec2(ex + dir * d * .1, ey), vec2(d * .42, d * .42 * open), HR_INK, 0, 0, BLACK, false, true);
+    else drawRect(vec2(ex, ey), vec2(d * .7, d * .1), HR_INK, 0, false, true);
+    drawHat(1);
+}
+
+// the store's cursors on a tile or the ad button: a ring in each player's color with a P1 or P2 tag in a bottom
+// corner. When both are on it, P1's ring takes the top and left sides and P2's the bottom and right
+function hrDrawStoreCursors(b, w, h)
+{
+    const u = hrUnit(), on = ['p1', 'p2'].filter(p => hrStoreCursor[p] == b.storeIndex);
+    const o = 8 * u, t = 6 * u, W = w + 2 * o, H = h + 2 * o;
+    for (const p of on)
+    {
+        const c = hrStoreColor(p), both = on.length > 1;
+        if (!both || p == 'p1') { hrRect(b.x, b.y - H / 2 + t / 2, W, t, c); hrRect(b.x - W / 2 + t / 2, b.y, t, H, c); }
+        if (!both || p == 'p2') { hrRect(b.x, b.y + H / 2 - t / 2, W, t, c); hrRect(b.x + W / 2 - t / 2, b.y, t, H, c); }
+        if (b.item)
+        {
+            const tw = 34 * u, th = 22 * u, side = p == 'p1' ? -1 : 1;
+            const tx = b.x + side * (w / 2 - 6 * u - tw / 2), ty = b.y + h / 2 - 6 * u - th / 2;
+            hrRect(tx, ty, tw, th, c);
+            hrText(p.toUpperCase(), tx, ty, 15 * u, HR_WHITE, 'center', c);
+        }
+    }
+}
+
+// store item: its hat (src/hats.js), name and state (equipped, owned or the price); what you can't afford yet is an
+// outline. A hat someone wears is a panel in their color inside the ink frame, with a check badge (split blue and red
+// when both wear it)
 function hrDrawStoreItem(b, w, h, focused)
 {
-    const u = hrUnit(), it = b.item, owned = hrStoreOwned(it.id), on = hrStoreEquipped(it.id);
-    const state = on ? 'Equipped' : owned ? 'Owned' : `${it.price} coins`;
+    const u = hrUnit(), it = b.item, owned = hrStoreOwned(it.id);
+    const on1 = hrStoreEquipped(it.id, 'p1'), on2 = hrStoreEquipped(it.id, 'p2'), on = on1 || on2;
+    const state = on1 && on2 ? 'P1 + P2' : on ? 'Equipped' : owned ? 'Owned' : `${it.price} coins`;
     const off = b.enabled === false, bg = hrScreenBg(), dim = HR_INK.scale(1, .4);
     // only what is inside the grid's window shows
     if (b.y + h < b.clip[0] || b.y - h > b.clip[1]) return;
@@ -713,13 +794,26 @@ function hrDrawStoreItem(b, w, h, focused)
     else
     {
         hrRect(b.x, b.y, w, h, HR_INK);
-        if (on) hrOutline(b.x, b.y, w + 16 * u, h + 16 * u, 4 * u, HR_INK);
+        if (on)
+        {
+            const iw = w - 12 * u, ih = h - 12 * u;
+            if (on1 && on2)
+            {
+                hrRect(b.x - iw / 4, b.y, iw / 2, ih, HR_BLUE);
+                hrRect(b.x + iw / 4, b.y, iw / 2, ih, HR_RED);
+            }
+            else hrRect(b.x, b.y, iw, ih, hrStoreColor(on1 ? 'p1' : 'p2'));
+            const r = min(w, h) * .13, cx = b.x - w / 2 + r + 12 * u, cy = b.y - h / 2 + r + 12 * u;
+            hrSCircle(cx, cy, r * 2, HR_YELLOW, 3 * u, HR_INK);
+            hrSLine(cx - r * .45, cy, cx - r * .1, cy + r * .38, 4 * u, HR_INK);
+            hrSLine(cx - r * .1, cy + r * .38, cx + r * .5, cy - r * .36, 4 * u, HR_INK);
+        }
     }
     // an outline tile shows the hat as in a level (ink with white), a filled one in the text color with ink
     hrDrawHatIcon(it.id, b.x, b.y - h * .06, h * .42, h * .36, off ? dim : HR_YELLOW, off ? bg : HR_INK);
-    hrText(it.name, b.x, b.y + h * .16, 22 * u, off ? dim : HR_YELLOW);
-    hrText(state, b.x, b.y + h * .36, 18 * u, off ? dim : HR_YELLOW.scale(1, on ? 1 : .7));
-    if (focused) hrRect(b.x, b.y + h / 2 + 14 * u, w * .5, 6 * u, HR_INK);
+    hrText(it.name, b.x, b.y + h * .16, 22 * u, off ? dim : on ? HR_WHITE : HR_YELLOW);
+    hrText(state, b.x, b.y + h * .36, 18 * u, off ? dim : on ? HR_WHITE : HR_YELLOW.scale(1, .55));
+    hrDrawStoreCursors(b, w, h);
     drawContext.restore();
 }
 
@@ -746,6 +840,16 @@ function hrUiRender()
     {
         hrText('Store', W / 2, H * .14 + y0, 54 * u);
         hrText(`${hrSave.coins} coins`, W / 2, H * .23 + y0, 30 * u, HR_INK.scale(1, .7));
+        // each player in their hat either side of the heading, facing in, with their name and keys on the outside
+        const S = 80 * u, by = H * .25 + y0;
+        for (const [player, side, move, pick] of [['p1', -1, 'WASD', 'Space'], ['p2', 1, 'Arrows', 'Enter']])
+        {
+            const px = W / 2 + side * 340 * u, tx = px + side * (S / 2 + 22 * u), align = side < 0 ? 'right' : 'left';
+            hrDrawStorePortrait(player, px, by, S, -side);
+            hrText(player.toUpperCase(), tx, by - S * .72, 40 * u, HR_INK, align);
+            hrText(`${move} to move`, tx, by - S * .25, 17 * u, HR_INK.scale(1, .6), align);
+            hrText(`${pick} to select`, tx, by, 17 * u, HR_INK.scale(1, .6), align);
+        }
         const got = timeReal - hrStoreGotT;   // "+50" rises and fades after an ad reward
         // a scroll bar right of the grid: where the window is in the whole list
         const L = hrStoreLayout();
