@@ -109,6 +109,7 @@ HR_MODES.hop = {
             if (hrOverlapSolid(p.x, p.y, s, .1))   // slightly short so the floor you run on doesn't count
             {
                 const side = p.vx > 0 ? 1 : -1;
+                hrWallHit(p, side, abs(p.vx));
                 p.x = side > 0 ? s.l - HR_PSIZE / 2 - .001 : s.r + HR_PSIZE / 2 + .001;
                 p.dir = -side;          // turn around (or, clinging, face away from the wall)
                 p.speed = H.runSpeed;   // a bump costs the ice speed
@@ -122,13 +123,11 @@ HR_MODES.hop = {
                     p.rising = false;
                     p.squash = .2;
                     p.pupilKick(side * .15, 0);
-                    hrSfx.land.play(undefined, .6, 1.5);
                 }
                 else
                 {
                     p.vx = p.dir * p.speed;
                     p.pupilKick(side * .2, 0);
-                    hrSfx.land.play(undefined, .5, 1.3);
                 }
             }
 

@@ -51,11 +51,11 @@ function ghostSetup(id)
 }
 function quiet(fn)
 {
-    const saved = {hrEmit, hrDust, hrSparkle, hrDroplet, hrSplash};
-    hrEmit = hrDust = hrSparkle = hrDroplet = hrSplash = () => {};
+    const saved = {hrEmit, hrDust, hrSparkle, hrDroplet, hrSplash, hrWallSparks};
+    hrEmit = hrDust = hrSparkle = hrDroplet = hrSplash = hrWallSparks = () => {};
     setSoundEnable(false);
     try { return fn(); }
-    finally { ({hrEmit, hrDust, hrSparkle, hrDroplet, hrSplash} = saved); setSoundEnable(true); }
+    finally { ({hrEmit, hrDust, hrSparkle, hrDroplet, hrSplash, hrWallSparks} = saved); setSoundEnable(true); }
 }
 
 // records a run: positions every 2nd frame from frame 0, after a head start standing still at the start

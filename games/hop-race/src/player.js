@@ -59,6 +59,7 @@ function hrResetPlayer(p)
     p.look = undefined;
     p.landT = -1;
     p.idleT = 0;
+    p.wallWas = p.wallNow = 0;   // wall contact this step and the one before (hrWallHit)
     p.trail = [];
     p.eye.x = p.eye.y = p.eye.vx = p.eye.vy = 0;
     hrMode().reset(p);
@@ -234,8 +235,23 @@ function hrDrawSinking(p, draw)
 }
 
 // one fixed step for one player; input is {down, pressed, released}
+// a player bumps into a wall moving at speed (u/s) with the wall on side (1 right, -1 left): a thunk and black
+// sparks at the wall face. Like Unity's OnCollisionEnter it fires only on the first step of a contact, so a
+// player held against a wall (reeling a hook into it, pushed by a blast) doesn't fire it every frame
+function hrWallHit(p, side, speed)
+{
+    const was = p.wallWas;
+    p.wallNow = side;
+    if (was == side || speed < 1.5) return;
+    const k = clamp((speed - 1.5) / 12, 0, 1);
+    hrSfx.thunk.play(undefined, .6 + .4 * k, 1 - .15 * k);
+    hrWallSparks(p.x + side * HR_PSIZE / 2, p.y, side, k);
+}
+
 function hrPlayerStep(p, input)
 {
+    p.wallWas = p.wallNow;   // wall contact last step (hrWallHit)
+    p.wallNow = 0;
     if (p.pour) hrPourStep(p, input);
     else if (p.sinkT >= 0) hrSinkStep(p, input);
     else if (!p.finished)

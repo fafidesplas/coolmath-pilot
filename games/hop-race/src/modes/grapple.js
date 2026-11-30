@@ -122,8 +122,9 @@ HR_MODES.grapple = {
             if (hrOverlapSolid(p.x, p.y, s, .1))   // slightly short so the floor we rest on doesn't count
             {
                 const side = p.vx > 0 ? 1 : -1;
+                hrWallHit(p, side, abs(p.vx));
                 p.x = side > 0 ? s.l - HR_PSIZE / 2 - .001 : s.r + HR_PSIZE / 2 + .001;
-                if (abs(p.vx) > 4) { p.pupilKick(side * .2, 0); hrSfx.land.play(undefined, .5, 1.3); p.squash = -.2; }
+                if (abs(p.vx) > 4) { p.pupilKick(side * .2, 0); p.squash = -.2; }
                 p.vx = 0;
             }
 

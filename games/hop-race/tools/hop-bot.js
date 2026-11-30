@@ -19,8 +19,8 @@ window.hopBot = function (levelId, opts = {})
     if (!opts.started) window.game.start(levelId, false);   // the level editor starts its own level first
     hrGo('title');   // the engine stops stepping players; we step them ourselves
     hrCountdown = 0;
-    const saved = {hrEmit, hrDust, hrSparkle, hrDroplet, hrSplash};
-    hrEmit = hrDust = hrSparkle = hrDroplet = hrSplash = () => {};
+    const saved = {hrEmit, hrDust, hrSparkle, hrDroplet, hrSplash, hrWallSparks};
+    hrEmit = hrDust = hrSparkle = hrDroplet = hrSplash = hrWallSparks = () => {};
     setSoundEnable(false);
     const p = hrPlayers[0];
     hrResetPlayer(p);
@@ -136,7 +136,7 @@ window.hopBot = function (levelId, opts = {})
             cur = n.prev && {k: n.prev.k, wait: n.prev.wait, hold: n.prev.hold, to: cur.k};
         }
     }
-    hrEmit = saved.hrEmit; hrDust = saved.hrDust; hrSparkle = saved.hrSparkle; hrDroplet = saved.hrDroplet; hrSplash = saved.hrSplash;
+    hrEmit = saved.hrEmit; hrDust = saved.hrDust; hrSparkle = saved.hrSparkle; hrDroplet = saved.hrDroplet; hrSplash = saved.hrSplash; hrWallSparks = saved.hrWallSparks;
     setSoundEnable(true);
     return {
         level: levelId,

@@ -12,6 +12,8 @@ function hrAudioInit() {
         charge: new SoundGenerator({ frequency: 200, release: .03, volume: .15 }),
         jump: new SoundGenerator({ frequency: 300, release: .12, slide: .3, volume: .5 }),
         land: new SoundGenerator({ frequency: 120, release: .06, slide: -.2, volume: .4 }),
+        // a low, dull "thunk" when a player bumps into a wall (hrWallHit): a short sine thump with a little grit
+        thunk: new SoundGenerator({ frequency: 70, attack: .005, release: .1, slide: -.5, noise: .4, volume: .6 }),
         // a small "splish" with the sizzle when a player touches a pit's pool: a short, wet noisy blip that drops in pitch
         splash: new SoundGenerator({ frequency: 400, release: .12, slide: -2.2, noise: 4, volume: .35 }),
         // a steam burn, "tssss": bright noise through a high-pass, hissing out over about half a second (touching a pit's pool)

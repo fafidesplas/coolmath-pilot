@@ -1,5 +1,11 @@
 # Hop Race — devlog
 
+## 2026-11-30 — Wall thunk and sparks
+- Bumping into a wall (or clinging to a grip wall) in Hop, Leap, Rocket and Grapple now plays a low "thunk" (`hrSfx.thunk`, `src/audio.js`) and sprays solid black sparks back off the wall face (`hrWallSparks`, `src/render.js`). It replaces the light land blip those bumps used to play. Harder hits are louder, lower and throw more, faster sparks.
+- It fires once per contact, like Unity's OnCollisionEnter: `hrWallHit` (`src/player.js`) remembers whether the player touched a wall the step before, so a player held against a wall (reeling a hook into it, pushed by a blast) doesn't retrigger it every frame. Nudges under 1.5 u/s are ignored. Climb and Phase don't use it (their wall contact works differently).
+- Sparks are fully opaque (owner): no color fade, `fadeRate` 0; they shrink away over 0.28 s. The bot tools (`hop-bot.js`, `ghost-gen.js`) mute them like the other effects.
+- Seen in the preview on Hop 1-1 (sparks off the pit's far wall). The sound itself was not heard in the playtest.
+
 ## 2026-11-30 — Editor Save from file:// again
 - Owner report: opened from disk (`file://`), Save did nothing. No folder picker and no code window opened. The console showed only a CORS error for `levels/hop.js`. Most likely cause: Save first asks Chrome to re-allow the remembered folder (`requestPermission`), and from `file://` that request may never answer, so Save waited forever. Headless Chrome can't pick a real folder, so this is not confirmed.
 - `levelsDir()` (`tools/editor.js`) now checks `queryPermission` first and asks only when needed. It gives up after 2.5 s, forgets the folder and opens the picker while the click can still open one. If the click's permission has run out, Save says "click Save again to pick the hop-race folder". The status line shows each step ("Saving…", "Waiting for Chrome to allow editing the levels folder…", "Pick the hop-race folder…"). A second Save while one is running is ignored.

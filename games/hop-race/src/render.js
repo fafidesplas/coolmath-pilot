@@ -457,6 +457,16 @@ function hrDust(x, y)
         .35, .16, .04, .06, 0, .9, 1, .2, PI, .1, .3);
 }
 
+// black sparks and grit knocked off a wall the player bumps into; side is where the wall is (1 right, -1 left),
+// so they spray back out of the wall face. More and faster sparks for a harder hit (k: 0 to 1)
+function hrWallSparks(x, y, side, k = 1)
+{
+    // fully opaque the whole time: no fade between colors and fadeRate 0; they shrink away instead
+    const c = HR_INK;
+    new ParticleEmitter(vec2(x, y), side > 0 ? -PI / 2 : PI / 2, vec2(.05, HR_PSIZE * .6), .04, 200 + 300 * k, 1.2,
+        undefined, c, c, c, c, .28, .1, .02, .08 + .1 * k, 0, .86, 1, 0, PI, 0, .5);
+}
+
 // white sparkle while sliding on ice
 function hrSparkle(x, y)
 {
