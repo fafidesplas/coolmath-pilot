@@ -80,7 +80,32 @@ function hrPitAt(x, y)
 function hrDrawPits()
 {
     if (hrPoolSplashes.length && time - hrPoolSplashes[0].t > 1) hrPoolSplashes = hrPoolSplashes.filter(sp => time - sp.t < 1);
+    if (hrPoolSteams.length && time - hrPoolSteams[0].t > HR_STEAM_LIFE) hrPoolSteams = hrPoolSteams.filter(st => time - st.t < HR_STEAM_LIFE);
     for (const pit of hrPits()) hrDrawPool(pit);
+    for (const st of hrPoolSteams) hrDrawSteam(st);
+}
+
+// a little plume of steam from the instant a player touches a pool (hrPoolSteam, called from player.js when the
+// bottom of the square reaches the surface, before the splash): soft white puffs of very different sizes that rise,
+// swell, sway and fade. The first three burst out together, the rest follow. Driven by engine `time`, so it freezes when paused
+const HR_STEAM_LIFE = 2.2;
+let hrPoolSteams = [];
+function hrPoolSteam(x, pit) { hrPoolSteams.push({x, t: time, k: pit.k, surface: pit.surface}); }
+function hrDrawSteam(st)
+{
+    const a = time - st.t, k = st.k, n = 9;
+    const hash = (i, j) => { const v = Math.sin(st.x * 12.9 + i * 78.2 + j * 37.7) * 43758.5; return v - Math.floor(v); };
+    for (let i = 0; i < n; i++)
+    {
+        const h = hash(i, 0), g = hash(i, 1), big = g * g;   // big: mostly small puffs, now and then a large one
+        const life = .8 + .6 * big, start = i < 3 ? i * .02 : (i - 2) * .11;
+        const u = (a - start) / life;
+        if (u < 0 || u > 1) continue;
+        const x = st.x + (h - .5) * .7 * k + Math.sin(u * 5 + i * 2) * .25 * k * u;
+        const y = st.surface + .1 * k + (1 - (1 - u) * (1 - u)) * (2.6 + 1.2 * h) * k;   // fast off the surface, slowing as it rises
+        const size = (.2 + .9 * big) * (.6 + .7 * u) * k, alpha = .75 * min(1, u / .05) * (1 - u);
+        drawCircle(vec2(x, y), size, HR_WHITE.scale(1, alpha));
+    }
 }
 
 // a player hitting the pool: a crown of ripples on the surface (hrPoolSplashes, by engine time) and ink droplets
@@ -97,8 +122,11 @@ function hrPoolSplash(x, pit, speed)
     }
 }
 
-// one pit (hrPits): a pool of boiling ink. The surface churns with two crossing waves; bubbles rise inside it as
-// background-colored holes, swell into a dome on the surface, then pop into a few droplets. Each bubble slot re-rolls its spot every cycle from a
+// rising bubbles drawn as background-colored holes in the pool (false: only the surface domes and the droplets show the boil)
+let HR_POOL_HOLES = false;
+
+// one pit (hrPits): a pool of thick, slow ink, like sludge or magma. The surface rolls with slow crossing waves; now
+// and then a bubble swells into a broad dome, bursts and drops two small blobs back in (rising holes only with HR_POOL_HOLES). Each bubble slot re-rolls its spot every cycle from a
 // fixed hash, so the boil looks random but costs no state. Uses engine `time`, so it freezes when paused.
 function hrDrawPool(pit)
 {
@@ -108,18 +136,19 @@ function hrDrawPool(pit)
     const bubbles = [];
     for (let i = 0; i < slots; i++)
     {
-        const period = .9 + hash(i, l) * 1, c = (t + hash(l, i) * period) / period, cycle = Math.floor(c);
+        const period = 2.5 + hash(i, l) * 2, c = (t + hash(l, i) * period) / period, cycle = Math.floor(c);
         bubbles.push({u: c - cycle, x: l + sw * (i + .2 + .6 * hash(i, cycle)), r: (.18 + .14 * hash(cycle, i)) * k});
     }
     // churning surface, raised where a bubble is breaking through
     const surf = x =>
     {
-        let h = base + k * (.1 * Math.sin(x * 2.1 + t * 3.2) + .07 * Math.sin(x * 3.9 - t * 4.1) + .04 * Math.sin(x * 7.3 + t * 6.5));
+        let h = base + k * (.08 * Math.sin(x * 1.7 + t * 1.1) + .05 * Math.sin(x * 3.1 - t * 1.4) + .02 * Math.sin(x * 5.9 + t * 2));
         for (const b of bubbles)
-            if (b.u > .65 && b.u < .85)
+            if (b.u > .5 && b.u < .92)
             {
-                const d = (x - b.x) / (b.r * 1.3), s = Math.sin((b.u - .65) / .2 * PI);
-                h += b.r * 1.4 * s * Math.exp(-d * d);
+                // a slow swell, then a quick burst: q squared puts the peak late (q about .7)
+                const q = (b.u - .5) / .42, d = (x - b.x) / (b.r * 1.7), s = Math.sin(q * q * PI);
+                h += b.r * 1.1 * s * Math.exp(-d * d);
             }
         for (const sp of hrPoolSplashes)   // a splash: two crests running out from where a player went in
         {
@@ -145,18 +174,18 @@ function hrDrawPool(pit)
     drawPoly(pts, HR_INK);
     for (const b of bubbles)
     {
-        if (b.u < .65)   // rising: a hole that grows and wobbles on its way up
+        if (b.u < .5 && HR_POOL_HOLES)   // rising: a hole that grows and wobbles on its way up
         {
-            const p = b.u / .65, x = clamp(b.x + .08 * k * Math.sin(p * 9 + b.x), l + b.r, r - b.r);   // stays off the floor beside the pit
+            const p = b.u / .5, x = clamp(b.x + .08 * k * Math.sin(p * 9 + b.x), l + b.r, r - b.r);   // stays off the floor beside the pit
             drawCircle(vec2(x, max(base - .25 * k - (1 - p) * .7 * k - b.r * .6, floor + b.r)), 2 * b.r * (.4 + .6 * p), bg);   // stays inside a shallow pool
         }
-        else if (b.u > .85)   // popped: droplets fly up and fall back in
+        else if (b.u > .86 && b.u < .96)   // burst: two small blobs plop out sideways and sink back in
         {
-            const p = (b.u - .85) / .15;
-            for (let j = -1; j <= 1; j++)
+            const p = (b.u - .86) / .1;
+            for (const j of [-1, 1])
             {
-                const vx = j * 1.1 + (hash(b.x, j) - .5) * .6, vy = 4.5 - Math.abs(j) * 1.2, ft = p * .55;
-                drawCircle(vec2(b.x + vx * ft * k, base + (vy * ft - 11 * ft * ft) * k + .1), .17 * k * (1 - p * .5), HR_INK);
+                const vx = j * (.7 + hash(b.x, j) * .4), vy = 2.6, ft = p * .4;
+                drawCircle(vec2(b.x + vx * ft * k, base + (vy * ft - 11 * ft * ft) * k + .1), .2 * k * (1 - p * .4), HR_INK);
             }
         }
     }
@@ -278,13 +307,13 @@ function hrDrawComb(s)
         }
 }
 
-// finish block (GDD §3.1): drawn exactly on its collider, an ink block with a checkered middle between two ink
-// end caps, and a small waving checkered flag on top. The flag is only a marker: touching the block is the finish
+// finish block (GDD §3.1): drawn exactly on its collider, checkered edge to edge inside a thin ink outline,
+// and a small waving checkered flag on top. The flag is only a marker: touching the block is the finish
 function hrDrawFinish(s)
 {
     // clipped to the level box: a finish block running past a side wall stops at it
     const hw = hrLevel.w / 2, hh = hrLevel.h / 2, top = min(s.top, hh + 1), bottom = max(s.bottom, -hh - 1);
-    const l = max(s.l, -hw), r = min(s.r, hw), w = r - l, h = top - bottom, cap = min(.3, w / 6), pad = min(.07, h / 8);
+    const l = max(s.l, -hw), r = min(s.r, hw), w = r - l, h = top - bottom, pad = min(.07, h / 8, w / 8), cap = pad;
     hrInkRect(l, r, bottom, top);
     const iw = w - 2 * cap, ih = h - 2 * pad, rows = max(2, Math.round(ih / .22)), ch = ih / rows;
     const cols = max(2, Math.round(iw / ch)), cw = iw / cols;
@@ -488,7 +517,7 @@ function hrDrawDrops()
     }
 }
 
-function hrClearDrops() { hrDropsAlive = 0; hrPoolSplashes = []; }
+function hrClearDrops() { hrDropsAlive = 0; hrPoolSplashes = []; hrPoolSteams = []; }
 
 // rocket blast: a splash in the owner's color
 function hrBlastFx(pos, color)

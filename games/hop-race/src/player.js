@@ -53,6 +53,7 @@ function hrResetPlayer(p)
     p.vx = p.vy = 0;
     p.down = false;
     p.sinkT = -1;   // seconds spent sinking in a pit's pool, -1 when not in one
+    p.steamed = false;   // steam already rose for this fall into a pool (hrPoolSteam)
     p.pour = null;  // coming back from a pit as liquid (hrStartPour)
     p.squash = p.crouch = p.pinch = p.lean = p.squint = p.eyeDrop = 0;
     p.look = undefined;
@@ -87,7 +88,6 @@ const HR_SINK = {
 // a player's center went under a pool's surface: splash, let go of whatever the mode holds, start sinking
 function hrStartSink(p, pit)
 {
-    hrSfx.splash.play();
     hrPoolSplash(p.x, pit, -p.vy);
     p.sinkT = 0;
     p.sinkPit = pit;
@@ -246,6 +246,9 @@ function hrPlayerStep(p, input)
         // landing in a pit's pool first sinks you out of sight (hrSinkStep), then sends you back
         // (a pool takes you falling in or walking in on the floor under it)
         const pit = !hrMode().drawPlayer && hrPitAt(p.x, p.y);
+        // steam the instant the bottom of the square touches the pool, before the center goes under and the sink starts
+        const touch = !p.steamed && !hrMode().drawPlayer && hrPitAt(p.x, p.y - HR_PSIZE / 2);
+        if (touch) { p.steamed = true; hrPoolSteam(p.x, touch); hrSfx.splash.play(); hrSfx.sizzle.play(); }
         if (pit) hrStartSink(p, pit);
         else if (p.y < hrKillY(p)) hrRespawn(p, input.down);
         else if (hrMode().finished ? hrMode().finished(p) : hrTouchingFinish(p.x, p.y))
