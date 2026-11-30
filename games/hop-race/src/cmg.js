@@ -90,6 +90,7 @@ function hrCmgInit()
         hrCmgInAd = true;
         setPaused(true);          // gameUpdate and all engine objects stop; the frame stays drawn
         setSoundEnable(false);
+        hrMusicSync();            // pause the music; hrApplySound resumes it
     });
     document.addEventListener('adBreakComplete', () =>
     {

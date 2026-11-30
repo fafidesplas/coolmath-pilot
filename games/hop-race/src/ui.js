@@ -38,8 +38,8 @@ function hrUiAdvance(dt)
     {
         // a fanfare for a new best, once the time has counted up and the gap shows
         const r = hrResult;
-        if (r.best && !r.fanfare && hrScreenT >= .9) { r.fanfare = true; hrSfx.fanfare.play(); }
-        if (r.coins && !r.medalSfx && hrScreenT >= HR_MEDAL_POP_T) { r.medalSfx = true; hrSfx.star.play(); }   // the coins pop in with the medal
+        if (r.best && !r.fanfare && hrScreenT >= .9) { r.fanfare = true; hrSfx.newBest.play(); }
+        if (r.coins && !r.medalSfx && hrScreenT >= HR_MEDAL_POP_T) { r.medalSfx = true; hrSfx.coin.play(); }   // the coins pop in with the medal
     }
     if (hrPress && (hrPress.t += dt) > .09)
     {
@@ -279,7 +279,7 @@ const hrConfirmKeys = ['Enter', 'Space'];
 function hrUiActivate(b)
 {
     if (b.enabled === false || hrPress) return;
-    hrSfx.click.play();
+    hrSfx.uiClick.play();
     hrPress = {id: b.id, t: 0, act: b.act};
 }
 
@@ -372,7 +372,7 @@ function hrStoreKeys(list)
         if (c != was)
         {
             hrStoreCursor[player] = c;
-            hrSfx.click.play();
+            hrSfx.uiMove.play();
             hrStoreReveal(list.find(b => b.storeIndex == c));
         }
         const b = list.find(b => b.storeIndex == c);

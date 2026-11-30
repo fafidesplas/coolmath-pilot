@@ -57,7 +57,7 @@ HR_MODES.grapple = {
             p.hook = {fly: true, x: p.x, y: p.y, dx: d.x, dy: d.y};
             p.cool = G.cooldown;
             if (G.reverseSpin) p.spinDir = -p.spinDir;
-            hrSfx.fire.play();
+            hrSfx.hookFire.play();
         }
         p.down = input.down;
 
@@ -81,7 +81,7 @@ HR_MODES.grapple = {
                 {
                     h.fly = false;   // stuck: h.x / h.y stay on the last free point
                     h.s = hit;       // a moving solid carries the hook along (hrMoveSolid)
-                    hrSfx.click.play(vec2(h.x, h.y), 1, .8);
+                    hrSfx.hookStick.play(vec2(h.x, h.y), 1, .8);
                     addScreenShake(.08, .1);
                     p.pupilKick(h.dx * .15, h.dy * .15);
                 }

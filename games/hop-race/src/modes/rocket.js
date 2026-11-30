@@ -100,7 +100,7 @@ HR_MODES.rocket = {
                 p.pupilKick(-dir.x * .25, -dir.y * .25);
             }
         }
-        hrSfx.boom.play(c);
+        hrSfx.rocketBoom.play(c);
         addScreenShake(.2, .2);
         hrBlastFx(c, owner.color);
     },
@@ -117,7 +117,7 @@ HR_MODES.rocket = {
             p.cool = R.cooldown;
             p.vx -= d.x * R.recoil;
             p.vy -= d.y * R.recoil;
-            hrSfx.fire.play();
+            hrSfx.rocketFire.play();
             hrEmit('fire', p);
         }
         p.down = input.down;

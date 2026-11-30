@@ -210,7 +210,7 @@ HR_MODES.climb = {
                         if (pen > .05 && !p.strikeT)
                         {
                             p.strikeT = .15;
-                            hrSfx.click.play(vec2(hd.x, hd.y), 1, .8);
+                            hrSfx.armStrike.play(vec2(hd.x, hd.y), 1, .8);
                             p.pupilKick(-nx * .2, -ny * .2);
                             hrEmit('fire', p);
                         }
@@ -234,7 +234,7 @@ HR_MODES.climb = {
         const sx = side ? (nx > 0 ? s.r : s.l) : clamp(x, s.l, s.r), sy = side ? clamp(y, s.bottom, s.top) : (ny > 0 ? s.top : s.bottom);
         p.pin = {x, y, nx, ny, sx, sy, s, age: 0, held: 0};   // s: a moving solid carries the cup along (hrMoveSolid)
         p.armW = 0;
-        hrSfx.click.play(vec2(x, y), .7, .5);   // a low thwop
+        hrSfx.cupStick.play(vec2(x, y), .7, .5);   // a low thwop
         p.pupilKick(0, -.1);
     },
 

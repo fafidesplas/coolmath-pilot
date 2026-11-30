@@ -260,7 +260,7 @@ function hrPlayUpdate(racing)
         // 3-2-1-GO: input is ignored until GO
         hrCountdown -= timeDelta;
         const n = Math.ceil(hrCountdown / .8);
-        if (n < hrCountBeep) { hrCountBeep = n; (n > 0 ? hrSfx.beepLow : hrSfx.beepHigh).play(); }
+        if (n < hrCountBeep) { hrCountBeep = n; (n > 0 ? hrSfx.countdown : hrSfx.countGo).play(); }
         hrPlayers.forEach(p => hrPlayerStep(p, {down: false, pressed: false, released: false}));
         return;
     }

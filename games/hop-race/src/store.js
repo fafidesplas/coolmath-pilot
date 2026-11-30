@@ -50,7 +50,7 @@ function hrStoreWatchAd()
     {
         hrStoreAddCoins(HR_STORE_AD_COINS);
         hrStoreGotT = timeReal;
-        hrSfx.star.play();
+        hrSfx.coin.play();
         hrGaDesign('store:ad:reward', HR_STORE_AD_COINS);
     });
 }
@@ -73,7 +73,7 @@ function hrFinishWatchAd()
         r.coins += extra;
         r.tripleT = hrScreenT;
         hrStoreAddCoins(extra);
-        hrSfx.star.play();
+        hrSfx.coin.play();
         hrGaDesign('store:ad:triple', extra);
         if (hrScreen == 'complete') hrFocus = hrUiButtons().findIndex(b => b.focus);   // the ad button is gone: back to Next
     });

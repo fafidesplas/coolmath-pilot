@@ -244,7 +244,7 @@ function hrWallHit(p, side, speed)
     p.wallNow = side;
     if (was == side || speed < 1.5) return;
     const k = clamp((speed - 1.5) / 12, 0, 1);
-    hrSfx.thunk.play(undefined, .6 + .4 * k, 1 - .15 * k);
+    hrSfx.wallThunk.play(undefined, .6 + .4 * k, 1 - .15 * k);
     hrWallSparks(p.x + side * HR_PSIZE / 2, p.y, side, k);
 }
 

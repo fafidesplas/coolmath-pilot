@@ -108,8 +108,8 @@ function hrOverlapSolid(x, y, s, shrinkY = 0)
 function hrPressGate(g)
 {
     g.pressed = true;
-    hrSfx.click.play(undefined, 1, .7);
-    hrSfx.star.play(undefined, .6, .8);
+    hrSfx.gatePress.play(undefined, 1, .7);
+    hrSfx.gateChime.play(undefined, .6, .8);
     addScreenShake(.15, .4);
 }
 

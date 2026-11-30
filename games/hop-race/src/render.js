@@ -254,7 +254,7 @@ function hrBreakFx(s)
     const n = min(80, size.x * size.y * 8), e = HR_INK.scale(1, 0);
     new ParticleEmitter(pos, 0, size, .05, n / .05, PI, undefined, HR_INK, HR_INK, e, e,
         .6, .35, .15, .12, .1, .92, .95, 0, PI, .1, .4);
-    hrSfx.boom.play(pos, .6, .6);
+    hrSfx.blockBreak.play(pos, .6, .6);
     addScreenShake(.15, .2);
 }
 

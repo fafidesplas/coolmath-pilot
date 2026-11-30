@@ -298,7 +298,7 @@ Any screen, portrait window ──▶ "Rotate your device" (game paused)
 | New best / new hat | Beating your best time / unlocking a hat | Short fanfare |
 | UI click | Any button | Tiny click |
 
-All synthesized with ZzFX through `SoundGenerator`. Sound on by default, toggle persists. **Music:** none in v1; the music toggle exists (off) for later.
+Each sound is a slot that plays an mp3 from an audio pack when one is assigned, and otherwise its ZzFX synth sound through `SoundGenerator`, so the game always has sound while the packs come in (owner, 2026-11-30). Sound on by default, toggle persists. **Music:** one looping track slot on the Music toggle (off by default, persists); silent until a track is assigned. Music pauses during ads and on a hidden tab.
 
 ## 11. GameAnalytics
 Worlds map to ids: Hop `world01`, Rocket `world02`, Grapple `world03`, Phase `world04` (rejected; the id stays reserved and unused), Climb `world05` (its id from its Lab days, kept), Leap `world06`; new Lab worlds take the next ids. The HUD numbers worlds as shown, so Climb, World 4, reads "4-1" even though its id is `world05`. Levels `level01`–`level10`.
