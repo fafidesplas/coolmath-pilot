@@ -114,6 +114,10 @@ HR_LEVELS.rocket = [
             {l: 4, r: 6, top: -3},
             {l: 9, r: 11.25, top: -4},
             {l: 11.25, r: 15, top: -4, finish: true},
+            {l: -9, r: -6, top: -6, pool: true},
+            {l: -4, r: -1, top: -6, pool: true},
+            {l: 1, r: 4, top: -6, pool: true},
+            {l: 6, r: 9, top: -6, pool: true},
         ],
     },
     {

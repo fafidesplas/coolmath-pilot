@@ -60,6 +60,7 @@ HR_LEVELS.climb = [
             {l: 1, r: 11.25, top: 1},   // a 7 u wall: strike a tooth to pop up, or stick to the face and whip
             {l: 0.027, r: 1, top: -1.73, bottom: -2.088},
             {l: 11.25, r: 15, top: 1, finish: true},
+            {l: -2.5, r: 1, top: -7.75, pool: true},
         ],
     },
     {
