@@ -321,12 +321,13 @@ function gameRender()
     hrMode().drawWorld?.();
     if (!hrVersus && hrRun && hrSave.settings.ghost)
         hrDrawGhost(hrGhostPos(hrRun.started || hrFinishT >= 0 ? hrRun.frames : 0));
-    hrPlayers.forEach(p => hrDrawSinking(p, () => hrMode().draw(p)));
+    hrPlayers.forEach(p => p.pour || hrDrawSinking(p, () => hrMode().draw(p)));   // no launcher or arm while pouring back in
     // P2 is drawn behind P1; where they overlap (they pass through each other) the overlap is striped in P2's color,
     // then both eyes go back on top
     for (let i = hrPlayers.length; i--;)
-        hrDrawSinking(hrPlayers[i], () => hrMode().drawPlayer ? hrMode().drawPlayer(hrPlayers[i]) : hrDrawPlayer(hrPlayers[i]));
-    if (hrPlayers.length > 1 && !hrMode().drawPlayer && hrDrawOverlap(hrPlayers[0], hrPlayers[1]))
+        hrPlayers[i].pour ? hrDrawPour(hrPlayers[i])
+            : hrDrawSinking(hrPlayers[i], () => hrMode().drawPlayer ? hrMode().drawPlayer(hrPlayers[i]) : hrDrawPlayer(hrPlayers[i]));
+    if (hrPlayers.length > 1 && !hrMode().drawPlayer && !hrPlayers.some(p => p.pour) && hrDrawOverlap(hrPlayers[0], hrPlayers[1]))
     {
         hrDrawPlayer(hrPlayers[1], 'eye');
         hrDrawPlayer(hrPlayers[0], 'eye');

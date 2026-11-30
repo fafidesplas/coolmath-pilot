@@ -69,6 +69,9 @@ window.hrDebug = (() =>
         ['time',  'Sink time (s)', .1, 3, .05, 'how long a sink lasts before going back to the start (s); never before all of the player is under'],
         ['drift', 'Sink speed',    .5, 12, .5, 'the slow speed the thick ink settles a fall to (u/s)'],
         ['max',   'Longest (s)',   .5, 6, .1,  'the longest sink, a safety net if something never gets all the way under (s)'],
+        ['pourFall', 'Pour fall (s)', .05, 1, .01, 'back at the start, melted: how long the liquid takes to fall from above onto the start (s)'],
+        ['pourFlow', 'Pour flow (s)', 0, 1, .01,   'how long it keeps pouring after it lands (s)'],
+        ['pourSet',  'Set time (s)',  .1, 1.5, .01, 'how long the puddle takes to wobble up into a square, jello-like (s)'],
     ];
     const SINK_DEFAULT = {...HR_SINK};
 
