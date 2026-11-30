@@ -601,20 +601,53 @@ window.hrEditor = (() =>
         };
         req.onerror = fail;
     });
+    // a promise that gives up (rejects) after ms: Chrome's permission prompt for a remembered folder can stay
+    // unanswered forever when the page is opened from file://, which left Save hanging with no message
+    const within = (p, ms) => Promise.race([p, new Promise((_, fail) => setTimeout(() => fail(new Error('timed out')), ms))]);
+    // one step of a save: shown in the status line while it runs, and named in the error if Chrome never answers
+    // (a managed work profile can stall a file step forever where Incognito doesn't)
+    async function step(label, p, ms)
+    {
+        status = label + '…'; refreshPanel();
+        try { return await within(p, ms); }
+        catch (e)
+        {
+            if (e.message != 'timed out') throw e;
+            forgetDir();   // next Save asks for the folder again
+            throw new Error(`Chrome never finished "${label.toLowerCase()}" (waited ${ms / 1000} s). Click Save again to pick the folder`);
+        }
+    }
+    function forgetDir() { dirHandle = null; idb('readwrite', s => s.delete('dir')).catch(() => {}); }
     async function levelsDir()
     {
         if (!window.showDirectoryPicker) throw new Error('Saving needs Chrome or Edge (file access)');
-        if (!dirHandle) dirHandle = await idb('readonly', s => s.get('dir')).catch(() => null);
-        // a remembered folder that was moved or lost its permission is forgotten, and you are asked again
-        if (dirHandle) try { if (await dirHandle.requestPermission({mode: 'readwrite'}) != 'granted') dirHandle = null; } catch { dirHandle = null; }
+        if (!dirHandle) dirHandle = await within(idb('readonly', s => s.get('dir')), 1000).catch(() => null);
+        // a remembered folder that was moved, lost its permission or never answers is forgotten, and you are asked again
+        if (dirHandle) try
+        {
+            status = 'Checking the remembered folder…'; refreshPanel();
+            if (await within(dirHandle.queryPermission({mode: 'readwrite'}), 1500) != 'granted')
+            {
+                status = 'Waiting for Chrome to allow editing the levels folder…'; refreshPanel();
+                if (await within(dirHandle.requestPermission({mode: 'readwrite'}), 2500) != 'granted') throw 0;
+            }
+        }
+        catch { forgetDir(); }
         if (!dirHandle)
         {
-            dirHandle = await showDirectoryPicker({id: 'hop-race-levels', mode: 'readwrite'});
-            await idb('readwrite', s => s.put(dirHandle, 'dir')).catch(() => {});
+            status = 'Pick the hop-race folder (or its levels folder)…'; refreshPanel();
+            try { dirHandle = await showDirectoryPicker({id: 'hop-race-levels', mode: 'readwrite'}); }
+            catch (e)
+            {
+                // the click's permission to open a picker ran out while the remembered folder was tried
+                if (e.name == 'SecurityError' || e.name == 'NotAllowedError') throw new Error('click Save again to pick the hop-race folder');
+                throw e;
+            }
+            await within(idb('readwrite', s => s.put(dirHandle, 'dir')), 1000).catch(() => {});
         }
         if (dirHandle.name == 'levels') return dirHandle;
-        try { return await dirHandle.getDirectoryHandle('levels'); }
-        catch { dirHandle = null; throw new Error('Pick the hop-race folder or its levels folder'); }
+        try { return await within(dirHandle.getDirectoryHandle('levels'), 3000); }
+        catch { forgetDir(); throw new Error('Pick the hop-race folder or its levels folder'); }
     }
 
     // a level file with the given edited levels written in: replaced in place, or a new one appended
@@ -641,8 +674,11 @@ window.hrEditor = (() =>
     async function save()
     {
         if (!dirty.size) { status = 'Already saved: no changes since the last save'; return refreshPanel(); }
+        if (saving) return;
         const ids = [...dirty].map(d => d.id).join(', ');
         let failed = false;
+        saving = true;
+        status = 'Saving…'; refreshPanel();
         try
         {
             const dir = await levelsDir();
@@ -650,25 +686,43 @@ window.hrEditor = (() =>
             {
                 const defs = levelsOf(w).filter(d => dirty.has(d));
                 if (!defs.length) continue;
-                const fh = await dir.getFileHandle(HR_WORLDS[w].id + '.js');
-                const text = patchFile(await (await fh.getFile()).text(), w, defs);
-                const out = await fh.createWritable();
-                await out.write(text);
-                await out.close();
+                const file = `levels/${HR_WORLDS[w].id}.js`;
+                const fh = await step(`Opening ${file}`, dir.getFileHandle(HR_WORLDS[w].id + '.js'), 3000);
+                const text = patchFile(await step(`Reading ${file}`, fh.getFile().then(f => f.text()), 3000), w, defs);
+                const out = await step(`Getting ready to write ${file}`, fh.createWritable(), 5000);
+                await step(`Writing ${file}`, out.write(text), 5000);
+                await step(`Finishing ${file}`, out.close(), 10000);   // Chrome may scan the file here
                 markSaved(defs);
             }
             status = `Saved ${ids} at ${new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}`;
         }
         catch (e) { failed = e.name != 'AbortError'; status = failed ? 'Save failed: ' + e.message : 'Save cancelled'; }
+        saving = false;
         refreshPanel();
-        if (failed) showCode(true);
+        if (failed) showCode(status);
     }
 
     ///////////////////////////////////////////////////////////////////////////
     // the code modal: the unsaved levels as code to paste by hand (the fallback when Save can't write,
-    // e.g. inside a cross-origin iframe). The whole patched file needs levels/<world>.js over HTTP.
+    // e.g. inside a cross-origin iframe). The whole patched file needs levels/<world>.js: over HTTP, or from
+    // file:// through the folder Save was given (Chrome blocks fetch on file://).
 
-    let modal = null;
+    let modal = null, saving = false;
+    async function levelFileText(file)
+    {
+        if (location.protocol == 'file:')
+        {
+            if (!dirHandle) return null;
+            try
+            {
+                const dir = dirHandle.name == 'levels' ? dirHandle : await dirHandle.getDirectoryHandle('levels');
+                return await (await (await dir.getFileHandle(file.slice('levels/'.length))).getFile()).text();
+            }
+            catch { return null; }
+        }
+        try { const r = await fetch(new URL('../' + file, HERE), {cache: 'no-store'}); return r.ok ? await r.text() : null; }
+        catch { return null; }
+    }
     function closeCode() { modal?.remove(); modal = null; }
     async function copyText(text, area, btn)
     {
@@ -691,7 +745,8 @@ window.hrEditor = (() =>
         copy.dataset.label = title;
         return el('div', {className: 'block'}, [el('div', {className: 'row'}, [copy, el('span', {className: 'keys', textContent: note})]), area]);
     }
-    async function showCode(afterFail)
+    // failure: the Save status that sent us here ("Save failed: …"), shown at the top; nothing when opened by Code
+    async function showCode(failure)
     {
         closeCode();
         if (!dirty.size) { status = 'No unsaved changes to show'; return refreshPanel(); }
@@ -699,7 +754,7 @@ window.hrEditor = (() =>
         const all = [];
         modal = el('div', {className: 'hred hrmodal'}, [el('div', {className: 'card'}, [
             el('h2', {}, [el('span', {textContent: 'Unsaved levels as code'}), button('Close (Esc)', closeCode)]),
-            el('div', {className: 'keys', textContent: (afterFail ? 'Save could not write the files. ' : '') + 'Copy the whole file and paste it over the old one, or copy one level and paste it over its entry.'}),
+            el('div', {className: 'keys', textContent: (failure ? failure + '. ' : '') + 'Copy the whole file and paste it over the old one, or copy one level and paste it over its entry.'}),
             body,
             el('div', {className: 'row'}, [button('Mark as saved', () => { markSaved(all); status = 'Marked as saved (pasted by hand)'; closeCode(); refreshPanel(); })])])]);
         for (const ev of ['mousedown', 'wheel', 'pointerdown', 'touchstart']) modal.addEventListener(ev, e => e.stopPropagation());
@@ -712,13 +767,7 @@ window.hrEditor = (() =>
             if (!defs.length) continue;
             all.push(...defs);
             const file = `levels/${HR_WORLDS[w].id}.js`;
-            let text = null;
-            try
-            {
-                const r = await fetch(new URL('../' + file, HERE), {cache: 'no-store'});
-                if (r.ok) text = await r.text();
-            }
-            catch {}   // file:// can't fetch: the levels alone still work
+            const text = await levelFileText(file);   // null: the levels alone still work
             if (modal != mine) return;
             body.append(el('h3', {textContent: file}));
             if (text !== null)
