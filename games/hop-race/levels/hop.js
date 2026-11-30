@@ -172,6 +172,7 @@ HR_VERSUS.hop = [
             {l: -6, r: -1.25, top: -4},
             {l: -3.5, r: -2.5, top: -2.5},     // a low block before the finish: tap and you bounce back
             {l: -1.25, r: 0, top: -4, finish: true},
+            {l: -8.5, r: -6, top: -6.25, pool: true},
         ],
     },
     {
