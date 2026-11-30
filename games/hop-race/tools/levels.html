@@ -1,0 +1,189 @@
+<!DOCTYPE html><head>
+<title>Hop Race: all levels</title>
+<meta charset=utf-8>
+<meta name=viewport content="width=device-width, initial-scale=1">
+<!--
+    Debug tool: a thumbnail of every level, world by world, in game order (drafts and hidden worlds included).
+    Thumbnails are drawn by the game's own render code (src/render.js), so they match the game. Click one to open
+    it in the level editor. Open this file directly or over HTTP; reload after editing a level file.
+-->
+<style>
+    :root { --ink: #1D1A22; --paper: #FFF7E6; --yellow: #FFC94A; --thumb: 300px; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 20px 24px 48px; background: var(--paper); color: var(--ink);
+        font: 14px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 24px; margin-bottom: 8px; }
+    h1 { margin: 0; font-size: 24px; font-weight: 800; }
+    header label { display: flex; align-items: center; gap: 8px; }
+    .summary { opacity: .7; }
+    section { margin-top: 28px; }
+    h2 { margin: 0 0 4px; font-size: 20px; font-weight: 800; }
+    h2 .note, h3 .note { font-weight: 400; font-size: 14px; opacity: .65; margin-left: 8px; }
+    h3 { margin: 14px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; opacity: .75; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--thumb), 1fr)); gap: 16px; }
+    a.card { display: block; color: inherit; text-decoration: none; }
+    a.card canvas { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 6px;
+        box-shadow: 0 0 0 1px rgba(29, 26, 34, .15); transition: box-shadow .12s, transform .12s; }
+    a.card:hover canvas, a.card:focus-visible canvas { box-shadow: 0 0 0 3px var(--ink); transform: translateY(-2px); }
+    a.card:focus { outline: none; }
+    .label { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; }
+    .num { font-weight: 800; }
+    .name { font-weight: 600; }
+    .id { margin-left: auto; font-family: ui-monospace, Menlo, monospace; font-size: 12px; opacity: .6; }
+    .tags { font-size: 12px; opacity: .7; min-height: 1em; }
+    .tags b { font-weight: 700; color: #B3181D; }
+    .draft canvas { opacity: .55; }
+    .hidden-world .grid { opacity: .8; }
+    .error { color: #B3181D; }
+</style>
+</head><body>
+<header>
+    <h1>Hop Race: all levels</h1>
+    <span class=summary id=summary></span>
+    <label>Size <input id=size type=range min=180 max=640 step=20 value=300></label>
+    <label><input id=drafts type=checkbox checked> Show drafts and hidden worlds</label>
+</header>
+<main id=out></main>
+
+<script src=../dist/littlejs.js></script>
+<script src=../templates/gameFx.js></script>
+<script src=../src/config.js></script>
+<script src=../src/save.js></script>
+<script src=../src/analytics.js></script>
+<script src=../src/audio.js></script>
+<script src=../src/input.js></script>
+<script src=../src/camera.js></script>
+<script src=../src/level.js></script>
+<script src=../src/modes/hop.js></script>
+<script src=../src/modes/rocket.js></script>
+<script src=../src/modes/grapple.js></script>
+<script src=../src/modes/climb.js></script>
+<script src=../src/modes/phase.js></script>
+<script src=../src/modes/leap.js></script>
+<script src=../src/player.js></script>
+<script src=../src/ghost.js></script>
+<script src=../src/render.js></script>
+<script src=../src/hats.js></script>
+<script src=../levels/hop.js></script>
+<script src=../levels/rocket.js></script>
+<script src=../levels/grapple.js></script>
+<script src=../levels/climb.js></script>
+<script src=../levels/phase.js></script>
+<script src=../levels/leap.js></script>
+<script>
+'use strict';
+
+// the game state the render code reads (src/main.js isn't loaded, so the engine never starts)
+let hrWorld = 0, hrVersus = false;
+hrPlayerHat = () => null;   // no hats on the thumbnails, whatever the local save has
+glEnable = false;           // the engine's Canvas 2D path draws into drawContext, set per thumbnail below
+
+// draws one level into a canvas the way the game frames it (src/camera.js): the level box plus HR_MARGIN, centered
+function hrThumb(canvas, worldIndex, def, versus)
+{
+    const dpr = min(devicePixelRatio || 1, 2), cssW = canvas.clientWidth || 300;
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssW * 9 / 16 * dpr);
+    const ctx = canvas.getContext('2d');
+    hrWorld = worldIndex;
+    hrVersus = versus;
+    hrLoadLevel(def);
+    drawContext = mainContext = ctx;
+    mainCanvasSize = vec2(canvas.width, canvas.height);
+    cameraPos = vec2(0, 0);
+    cameraScale = min(canvas.width / (hrLevel.w + 2 * HR_MARGIN), canvas.height / (hrLevel.h + 2 * HR_MARGIN));
+    ctx.fillStyle = hrWorldBg().toString();
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    hrDrawLevel();
+    hrMode().drawWorld?.();
+    // the players where they start (P1 blue; P2 red on Versus levels)
+    try
+    {
+        hrPlayers = (versus ? [0, 1] : [0]).map(hrMakePlayer);
+        hrPlayers.forEach(hrResetPlayer);
+        for (let i = hrPlayers.length; i--;)
+            hrMode().drawPlayer ? hrMode().drawPlayer(hrPlayers[i]) : hrDrawPlayer(hrPlayers[i]);
+    }
+    catch (e)   // a mode reset that needs more of the game than this page loads: a plain square instead
+    {
+        for (const p of hrPlayers) drawRect(vec2(p.x || def.start.x, p.y || def.start.y + HR_PSIZE / 2), vec2(HR_PSIZE), p.color);
+    }
+    hrDrawPits();
+}
+
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+function hrBuild()
+{
+    const out = document.getElementById('out'), showAll = document.getElementById('drafts').checked;
+    out.textContent = '';
+    const jobs = [];
+    let live = 0, drafts = 0;
+    HR_WORLDS.forEach((world, w) =>
+    {
+        const solo = HR_LEVELS[world.id] || [], vs = HR_VERSUS[world.id] || [];
+        if (!solo.length && !vs.length) return;
+        if (world.hidden && !showAll) return;
+        const num = world.hidden ? null : hrWorldNumber(w);
+        const section = el('section', {className: world.hidden ? 'hidden-world' : ''},
+            el('h2', {}, num ? `World ${num}: ${world.name}` : world.name,
+                el('span', {className: 'note', textContent: world.hidden ? 'hidden world, not in the game' : world.hint.replace(' · ', '; ')})));
+        for (const [list, versus] of [[solo, false], [vs, true]])
+        {
+            if (!list.length) continue;
+            const shown = list.filter(d => showAll || !d.draft);
+            if (!shown.length) continue;
+            const nLive = list.filter(d => !d.draft).length;
+            section.append(el('h3', {}, versus ? 'Versus' : 'Solo',
+                el('span', {className: 'note', textContent: world.hidden ? `${list.length} levels` : `${nLive} live` + (list.length > nLive ? `, ${list.length - nLive} draft` : '')})));
+            const grid = el('div', {className: 'grid'});
+            let n = 0;
+            for (const def of list)
+            {
+                if (def.draft) drafts++; else if (!world.hidden) live++;
+                const label = def.draft ? 'draft' : versus ? `V${++n}` : num ? `${num}-${++n}` : `${++n}`;
+                if (def.draft && !showAll) continue;
+                const tags = [];
+                if (def.mirror) tags.push('mirrored');
+                if (def.stack) tags.push('stacked');
+                if (def.gates?.length) tags.push(`${def.gates.length} gate${def.gates.length > 1 ? 's' : ''}`);
+                const kinds = ['ice', 'grip', 'sticky', 'breakable', 'pool'].filter(k => def.solids.some(s => s[k]));
+                if (def.solids.some(s => s.move)) kinds.push('moving');
+                tags.push(...kinds, `size ${def.size}`);
+                const canvas = el('canvas');
+                const card = el('a', {className: 'card' + (def.draft ? ' draft' : ''), href: `../index.html?edit=${encodeURIComponent(def.id)}`,
+                        title: `Open ${def.id} in the level editor`},
+                    canvas,
+                    el('div', {className: 'label'},
+                        el('span', {className: 'num', textContent: label}),
+                        el('span', {className: 'name', textContent: def.name}),
+                        el('span', {className: 'id', textContent: def.id})),
+                    el('div', {className: 'tags', textContent: tags.join(', ')}));
+                grid.append(card);
+                jobs.push(() =>
+                {
+                    try { hrThumb(canvas, w, def, versus); }
+                    catch (e) { card.querySelector('.tags').append(el('b', {textContent: ` could not draw: ${e.message}`})); console.error(def.id, e); }
+                });
+            }
+            section.append(grid);
+        }
+        out.append(section);
+    });
+    document.getElementById('summary').textContent = `${live} live levels` + (drafts ? `, ${drafts} drafts` : '');
+    jobs.forEach(j => j());   // after layout, so each canvas knows its width
+}
+
+let hrResizeTimer;
+document.getElementById('size').addEventListener('input', e =>
+{
+    document.documentElement.style.setProperty('--thumb', e.target.value + 'px');
+    clearTimeout(hrResizeTimer);
+    hrResizeTimer = setTimeout(hrBuild, 120);
+});
+document.getElementById('drafts').addEventListener('change', hrBuild);
+addEventListener('resize', () => { clearTimeout(hrResizeTimer); hrResizeTimer = setTimeout(hrBuild, 200); });
+hrBuild();
+</script>
+</body>
