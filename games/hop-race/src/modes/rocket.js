@@ -1,7 +1,7 @@
 /*
     HOP RACE - World 2, Rocket (GDD §3.3). Hold to turn the launcher clockwise; release to fire (owner, 2026-11-13).
     Your blasts push only you, and rockets fly through the other player (owner, 2026-11-11). A rocket that hits a breakable
-    solid destroys it; the blast still pushes you, so a breakable floor under you boosts you too (owner, 2026-11-13). Ported from the prototype's Rocket Jump
+    solid destroys it, and so does a blast within breakRadius of one (owner, 2026-11-30); the blast still pushes you, so a breakable floor under you boosts you too (owner, 2026-11-13). Ported from the prototype's Rocket Jump
     (prototype/game.js rcRocketStep, rcMotion, rcExplode, rcRocketsUpdate).
 */
 
@@ -15,6 +15,7 @@ const HR_ROCKET = {
     recoil:    4,       // kick opposite the firing direction (u/s)
     radius:    4,       // blast radius (u)
     switchRadius: 2.5,  // a blast this close to a button presses it
+    breakRadius: 2.5,   // a blast this close to a breakable solid (nearest edge) breaks it (owner, 2026-11-30)
     power:     37.5,    // blast speed at the center (u/s); tuned up in the debug panel (owner, 2026-11-16; was 24)
     maxSpeed:  30.5,    // top speed after a blast (owner, 2026-11-16; was 22)
     friction:  7,       // ground friction (1/s)
@@ -77,6 +78,9 @@ HR_MODES.rocket = {
         hrBlasts.push({x: r.x, y: r.y, age: 0, color: owner.color});
         for (const g of hrLevel.gates)
             if (!g.pressed && c.distance(vec2(g.button.x, g.button.y)) < R.switchRadius) hrPressGate(g);
+        // splash damage: breakable solids whose nearest point is inside the break radius shatter too
+        for (const s of hrLevel.solids.filter(s => s.breakable &&
+            Math.hypot(r.x - clamp(r.x, s.l, s.r), r.y - clamp(r.y, s.bottom, s.top)) < R.breakRadius)) hrShatter(s);
 
         // GDD §3.3: the blast pushes only the player who fired it; the other player isn't affected
         for (const p of [owner])

@@ -54,6 +54,7 @@ window.hrDebug = (() =>
         ['recoil',       'Recoil',        0, 20, .5,   'kick opposite the firing direction (u/s)'],
         ['radius',       'Blast radius',  1, 10, .1,   'blast radius (u)'],
         ['switchRadius', 'Button radius', 0, 6, .1,    'a blast this close to a button presses it'],
+        ['breakRadius',  'Break radius',  0, 6, .1,    'a blast this close to a breakable solid (nearest edge) breaks it (owner, 2026-11-30)'],
         ['power',        'Blast power',   5, 60, .5,   "blast speed at the center (u/s)"],
         ['maxSpeed',     'Top speed',     5, 60, .5,   "top speed after a blast (u/s)"],
         ['friction',     'Friction',      0, 20, .1,   'ground friction (1/s)'],
