@@ -3,13 +3,17 @@
   "boards": [
     {
       "id": "0a0d9697-7a4d-4438-8afc-9edbc04f5a55",
-      "name": "Untitled"
+      "name": "Main"
     }
   ],
   "documents": [
     {
       "id": "gdd",
-      "title": "Hop Race \u2014 Game design document"
+      "title": "Hop Race — Game design document"
+    },
+    {
+      "id": "backlog",
+      "title": "Hop Race — Backlog"
     }
   ],
   "mainDocumentId": "gdd"

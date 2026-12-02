@@ -301,7 +301,7 @@ Any screen, portrait window ──▶ "Rotate your device" (game paused)
 Each sound is a slot that plays an mp3 from an audio pack when one is assigned, and otherwise its ZzFX synth sound through `SoundGenerator`, so the game always has sound while the packs come in (owner, 2026-11-30). Sound on by default, toggle persists. **Music:** one looping track slot on the Music toggle (off by default, persists); silent until a track is assigned. Music pauses during ads and on a hidden tab.
 
 ## 11. GameAnalytics
-Worlds map to ids: Hop `world01`, Rocket `world02`, Grapple `world03`, Phase `world04` (rejected; the id stays reserved and unused), Climb `world05` (its id from its Lab days, kept), Leap `world06`; new Lab worlds take the next ids. The HUD numbers worlds as shown, so Climb, World 4, reads "4-1" even though its id is `world05`. Levels `level01`–`level10`.
+Worlds map to ids: Hop `world01`, Rocket `world02`, Grapple `world03`, Phase `world04` (rejected; the id stays reserved and unused), Climb `world05` (its id from its Lab days, kept), Leap `world06`; new Lab worlds take the next ids. The HUD numbers worlds as shown, so Climb, World 4, reads "4-1" even though its id is `world05`. A level's id comes from its own `id`, never its place in the list: `hop-05` is `level05` wherever it sits and whether or not levels before it are drafts, so adding, deleting, reordering or drafting levels never changes what an id means. The HUD number can differ (Rocket's 4th visible level, "2-4", is `rocket-11`, sent as `level11`). Never reuse a deleted level's id.
 
 | Event id | When it fires | Value |
 |---|---|---|
@@ -317,7 +317,7 @@ Worlds map to ids: Hop `world01`, Rocket `world02`, Grapple `world03`, Phase `wo
 | `versus:round:tie` | Both finish on the same frame (mirrored levels) | Round time in ms |
 | `versus:match:<p1\|p2>` | A Versus match is won | Rounds played |
 | `player:respawn:<mode>` | With each solo Complete or Fail | Falls back to the start in that attempt |
-| `medal:<bronze\|silver\|gold>` | A level reaches a new medal | Level number (1–40, as sent to Coolmath) |
+| `medal:<bronze\|silver\|gold>:world0N:level0M` | A level reaches a new medal | — |
 | `store:earn:medal` | With each new medal | Coins paid |
 | `store:earn:finish` | Every solo finish and every Versus round won | Coins paid (5) |
 | `store:buy:<item>` | A store item is bought | Price in coins |
@@ -326,6 +326,8 @@ Worlds map to ids: Hop `world01`, Rocket `world02`, Grapple `world03`, Phase `wo
 | `ui:restart` | Restart pressed | — |
 | `ui:nudge` | The stuck nudge appears | — |
 | `settings:sfx:off` / `settings:music:off` | Toggle switched off | — |
+
+**Sending (`src/analytics.js`):** the official GameAnalytics JS SDK (v5.1.0, MIT) is vendored as `dist/gameanalytics.min.js`, loaded before the game scripts and bundled into the release build, so the only outside request is to `api.gameanalytics.com`. Keys and the build string live in `HR_GA` in `src/config.js`; while the keys are empty nothing is sent. Events are sent only on coolmathgames.com, or anywhere with `?ga` in the URL to test against the dashboard. Off Coolmath, and always with `?ga`, every event is also logged to the console as `[GA]`. The session ends when the tab is hidden (`onStop`) and resumes when it is shown (`onResume`). Progression ids map to `progression01` = world, `progression02` = level; values are rounded to whole numbers.
 
 **Question the data must answer:** which modes get played most, solo vs Versus, and how long a level and a Versus round take in each mode.
 
