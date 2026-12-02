@@ -1,0 +1,19 @@
+{
+  "name": "coolmath-music-maker",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "npm run build && node tests/tools/no-emoji.mjs && node tests/run.mjs",
+    "test:audio": "node tests/run.mjs offline live",
+    "test:e2e": "npm run build && node tests/run.mjs e2e"
+  },
+  "devDependencies": {
+    "playwright": "^1.60.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.3.8"
+  }
+}

@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+const root = process.cwd();
+const server = await createServer({ root, logLevel: 'error', server: { port: 5197, strictPort: true } });
+await server.listen();
+const b = await chromium.launch();
+const p = await b.newPage();
+await p.goto('http://localhost:5197/coolmath-music-maker/?test');
+const code = process.argv[2];
+const r = await p.evaluate(new Function('return (async () => {' + code + '})()'));
+console.log(JSON.stringify(r, null, 1));
+await b.close(); await server.close();
