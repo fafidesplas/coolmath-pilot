@@ -1,5 +1,11 @@
 # Hop Race — devlog
 
+## 2026-12-02 — GA level ids from the level's own id
+- GA level ids came from a level's place in the visible list, so inserting, deleting, reordering or drafting a level changed which level an id meant. They now come from the level's `id`: `hop-05` is always `world01:level05` (`hrGaLevel`, `hrGaWhere` in `src/analytics.js`). Rule: never reuse a deleted level's id.
+- `medal:<medal>` now names the level in the event id (`medal:gold:world02:level11`) instead of sending the Coolmath level number as the value, which overlapped between worlds (Hop 11 and Rocket 1 were both 11).
+- Checked in Chrome: Rocket's visible order is 01, 02, 03, 11, 05, 07, 06; each now sends its own number (before, `rocket-11` went out as `level04`).
+- Coolmath level numbering (10 per world, counts only visible worlds) has the same problem but is a separate decision: logged in the canvas Backlog.
+
 ## 2026-12-02 — GameAnalytics SDK
 - The GA call sites already matched GDD §11 but only logged. `hrGaSend` (`src/analytics.js`) now sends through the official GameAnalytics JS SDK (5.1.0, MIT), vendored as `dist/gameanalytics.min.js` and added to `index.html` and `build.json` (release zip 166 KB).
 - Keys go in `HR_GA` in `src/config.js` (empty for now, so nothing is sent yet). Sends only on coolmathgames.com, or anywhere with `?ga`; logs `[GA]` to the console off Coolmath and with `?ga`. Session stops and resumes with tab visibility.

@@ -46,11 +46,21 @@ function hrGaSend(kind, id, value)
     catch (e) { console.warn('[GA] send failed', kind, id, e); }
 }
 
-// status: 'Start' | 'Complete' | 'Fail'
-function hrGaProgress(status, worldIndex, levelIndex, value)
+// a level's GA id comes from its own id, never its place in the list: 'hop-05' is 'level05' wherever it sits,
+// so adding, deleting, reordering or drafting levels never changes what an id means. Never reuse a level id.
+function hrGaLevel(def)
 {
-    const level = 'level' + String(levelIndex + 1).padStart(2, '0');
-    hrGaSend('progression', `${status}:${HR_WORLDS[worldIndex].ga}:${level}`, value);
+    const m = /-(\d+)$/.exec(def.id);
+    return m ? 'level' + m[1].padStart(2, '0') : def.id;
+}
+
+// 'world01:level05' for a level of the world at worldIndex
+function hrGaWhere(worldIndex, def) { return HR_WORLDS[worldIndex].ga + ':' + hrGaLevel(def); }
+
+// status: 'Start' | 'Complete' | 'Fail'
+function hrGaProgress(status, worldIndex, def, value)
+{
+    hrGaSend('progression', `${status}:${hrGaWhere(worldIndex, def)}`, value);
 }
 
 function hrGaDesign(id, value) { hrGaSend('design', id, value); }

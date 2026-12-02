@@ -90,7 +90,7 @@ function hrNextVersusLevel()
 function hrLeaveAttempt()
 {
     if (hrVersus || !hrRun || !hrRun.started || hrFinishT >= 0) return;
-    hrGaProgress('Fail', hrWorld, hrLevelIndex, hrRunMs());
+    hrGaProgress('Fail', hrWorld, hrLevelDef(), hrRunMs());
     hrGaDesign(`player:respawn:${HR_WORLDS[hrWorld].id}`, hrPlayers[0].falls);
     hrRun.started = false;
 }
@@ -156,10 +156,10 @@ function hrSoloFinish(p)
     hrFinishPay();
     hrResult = {ms, best: best && prev.bestMs > 0, bestMs: best ? ms : prev.bestMs, prevMs: prev.bestMs, fanfare: false,
         runMedal: hrMedalFor(def.id, ms), medal: award.medal, coins: award.coins + HR_FINISH_COINS, medalSfx: false};
-    hrGaProgress('Complete', hrWorld, hrLevelIndex, ms);
+    hrGaProgress('Complete', hrWorld, def, ms);
     if (award.coins)
     {
-        hrGaDesign('medal:' + HR_MEDALS[award.medal].id, hrCmgLevel(hrWorld, hrLevelIndex));
+        hrGaDesign(`medal:${HR_MEDALS[award.medal].id}:${hrGaWhere(hrWorld, def)}`);
         hrGaDesign('store:earn:medal', award.coins);
     }
     hrGaDesign(`player:respawn:${HR_WORLDS[hrWorld].id}`, p.falls);
@@ -290,7 +290,7 @@ function hrPlayUpdate(racing)
     {
         // the timer (and ghost) start at the first input, so reading the level is free (or at GO after a countdown)
         hrRun.started = true;
-        hrGaProgress('Start', hrWorld, hrLevelIndex);
+        hrGaProgress('Start', hrWorld, hrLevelDef());
     }
     if (hrRun.started) hrMoversStep();   // moving solids wait for the first input, like the timer
     hrPlayerStep(p, input);
@@ -362,7 +362,7 @@ window.game = {
     {
         if (hrScreen != 'playing' || hrFinishT >= 0) return;
         const p = hrPlayers[0];
-        if (!hrVersus && !hrRun.started) { hrRun.started = true; hrGaProgress('Start', hrWorld, hrLevelIndex); }
+        if (!hrVersus && !hrRun.started) { hrRun.started = true; hrGaProgress('Start', hrWorld, hrLevelDef()); }
         const f = hrLevel.finishes[0];
         p.x = (f.l + f.r) / 2; p.y = f.top + HR_PSIZE / 2;
         p.vx = p.vy = 0; p.grounded = true;
