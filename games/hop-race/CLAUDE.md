@@ -46,7 +46,7 @@ Close to Night Neon: dark navy-purple background with faint stars, dark purple p
 Synthesized ZzFX effects through `SoundGenerator` in `templates/gameFx.js`: jump, land, fall, charge ticks (pitch rises with power), rocket fire, explosion, win jingle. No music, no mute toggle.
 
 ## GameAnalytics
-Not integrated yet. When it is, besides the core events:
+Wired to the GameAnalytics JS SDK (GDD §11); sends once the game key and secret are in `HR_GA` (`src/config.js`). Besides the core events:
 - Extra events: `mode:<name>` on start, `race:winner` (P1/P2) with round time, `player:respawn` per mode.
 - Question to answer: which modes do pairs play most, and how long does a round take in each?
 

@@ -4,6 +4,7 @@
     "engine": "dist/littlejs.js",
     "data": ["assets/cmg-splash.png"],
     "sources": [
+        "dist/gameanalytics.min.js",
         "templates/gameFx.js",
         "src/config.js",
         "src/save.js",

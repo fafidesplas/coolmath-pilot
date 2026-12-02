@@ -6,3 +6,9 @@ List each audio pack here: pack name, author, link, license, and which files in 
 
 | Pack | Author | License | Files |
 |---|---|---|---|
+
+## Code
+
+| Library | Author | License | Files |
+|---|---|---|---|
+| GameAnalytics JavaScript SDK 5.1.0 (npm `gameanalytics`) | GameAnalytics | MIT | `dist/gameanalytics.min.js` |

@@ -1,5 +1,11 @@
 # Hop Race — devlog
 
+## 2026-12-02 — GameAnalytics SDK
+- The GA call sites already matched GDD §11 but only logged. `hrGaSend` (`src/analytics.js`) now sends through the official GameAnalytics JS SDK (5.1.0, MIT), vendored as `dist/gameanalytics.min.js` and added to `index.html` and `build.json` (release zip 166 KB).
+- Keys go in `HR_GA` in `src/config.js` (empty for now, so nothing is sent yet). Sends only on coolmathgames.com, or anywhere with `?ga`; logs `[GA]` to the console off Coolmath and with `?ga`. Session stops and resumes with tab visibility.
+- Checked in Chrome: dev page and release build load the SDK with no errors (the bundle is strict mode); with a stand-in SDK, progression and design events arrive with the right world/level split and rounded values.
+- Next: add the game key and secret from the GameAnalytics dashboard, then open the game with `?ga` and confirm events show in the dashboard's Live Feed.
+
 ## 2026-11-30 — Wall thunk and sparks
 - Bumping into a wall (or clinging to a grip wall) in Hop, Leap, Rocket and Grapple now plays a low "thunk" (`hrSfx.thunk`, `src/audio.js`) and sprays solid black sparks back off the wall face (`hrWallSparks`, `src/render.js`). It replaces the light land blip those bumps used to play. Harder hits are louder, lower and throw more, faster sparks.
 - It fires once per contact, like Unity's OnCollisionEnter: `hrWallHit` (`src/player.js`) remembers whether the player touched a wall the step before, so a player held against a wall (reeling a hook into it, pushed by a blast) doesn't retrigger it every frame. Nudges under 1.5 u/s are ignored. Climb and Phase don't use it (their wall contact works differently).

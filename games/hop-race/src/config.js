@@ -32,6 +32,10 @@ const HR_WORLDS = [
 ];
 const HR_LEVELS_PER_WORLD = 10;
 
+// GameAnalytics (GDD §11, src/analytics.js). Keys come from the game's GameAnalytics dashboard (Settings > Game information).
+// While they are empty, events are only logged to the console. Raise `build` on each release so data can be split by version.
+const HR_GA = {gameKey: '', secretKey: '', build: '0.1.0'};
+
 // level data files add their worlds here (HR_LEVELS.hop = [...]); a world's Versus levels go in HR_VERSUS.<world>
 // (GDD §6: mirrored, P2 starts on the mirror side with the finish in the middle; or stacked, P2's lane one floor down)
 const HR_LEVELS = {};
