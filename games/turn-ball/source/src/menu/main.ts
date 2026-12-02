@@ -19,7 +19,7 @@ const GROUPS: { title: string; modes: Mode[] }[] = [
     modes: [
       { href: '../5v5/', name: 'Playbook 5v5', tag: 'NEW', text: 'Coach a five: call a play seeing their scheme, watch it run, and pick the read at its key moment. On defense, set the scheme and choose how to react.' },
       { href: '../pixel/', name: 'Pixel 3x3', tag: 'LEAGUE', text: 'The pixel edition: top-down court, techniques, combos, specials and a league.' },
-      { href: '../', name: '3D 3x3', tag: 'ORIGINAL', text: 'The first version, in 3D: turn-based possessions with exact odds.' },
+      { href: '../classic/', name: '3D 3x3', tag: 'ORIGINAL', text: 'The first version, in 3D: turn-based possessions with exact odds.' },
     ],
   },
   {
