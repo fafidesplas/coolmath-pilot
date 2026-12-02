@@ -28,7 +28,7 @@ function hrGaInit()
     catch (e) { console.warn('[GA] init failed', e); }
 }
 
-// kind: 'progression' (id 'Start:world01:level05') | 'design' (id 'medal:gold'); value: a number or undefined
+// kind: 'progression' (id 'Start:world01:level05:Thin Ice') | 'design' (id 'medal:gold'); value: a number or undefined
 function hrGaSend(kind, id, value)
 {
     if (HR_GA_LOG) console.log('[GA]', kind, id, value === undefined ? '' : value);
@@ -38,8 +38,8 @@ function hrGaSend(kind, id, value)
         const v = value === undefined ? undefined : Math.round(value);
         if (kind == 'progression')   // the SDK sends a score only when it is a number
         {
-            const [status, world, level] = id.split(':');
-            hrGaSdk.addProgressionEvent(gameanalytics.EGAProgressionStatus[status], world, level, '', v);
+            const [status, world, level, name = ''] = id.split(':');
+            hrGaSdk.addProgressionEvent(gameanalytics.EGAProgressionStatus[status], world, level, name, v);
         }
         else hrGaSdk.addDesignEvent(id, v);
     }
@@ -54,8 +54,19 @@ function hrGaLevel(def)
     return m ? 'level' + m[1].padStart(2, '0') : def.id;
 }
 
-// 'world01:level05' for a level of the world at worldIndex
-function hrGaWhere(worldIndex, def) { return HR_WORLDS[worldIndex].ga + ':' + hrGaLevel(def); }
+// the level's name as a GA id part, to make the data readable: only the characters GA accepts, at most 64.
+// It comes last, after the id, so renaming a level only changes this part ('' when there is no usable name)
+function hrGaName(def)
+{
+    return (def.name || '').replace(/[^A-Za-z0-9 \-_.()!?]/g, '').replace(/\s+/g, ' ').trim().slice(0, 64).trim();
+}
+
+// 'world01:level05:Thin Ice' for a level of the world at worldIndex
+function hrGaWhere(worldIndex, def)
+{
+    const name = hrGaName(def);
+    return HR_WORLDS[worldIndex].ga + ':' + hrGaLevel(def) + (name ? ':' + name : '');
+}
 
 // status: 'Start' | 'Complete' | 'Fail'
 function hrGaProgress(status, worldIndex, def, value)
